@@ -63,7 +63,7 @@ export function GenerateTemplateModal({ staff, onCreate, onClose }) {
         days: Object.fromEntries(WEEK_DAY_NAMES.map(name => [name, { staff: result.days[name] ?? [] }])),
       });
     } catch (err) {
-      setError(err.message || 'Could not create the template.');
+      setError(err.message || 'Could not create the template');
       setSaving(false);
     }
   }
@@ -121,14 +121,14 @@ export function GenerateTemplateModal({ staff, onCreate, onClose }) {
                 <div className="px-3 py-2 rounded-lg text-xs" style={{ background: 'rgba(200,64,64,0.12)', border: '1px solid var(--color-red)', color: '#f07070' }}>
                   <strong>Not enough availability to fully cover:</strong>
                   <ul className="mt-1 ml-4 list-disc">{gapLines.slice(0, 6).map(g => <li key={g}>{g}</li>)}</ul>
-                  {gapLines.length > 6 && <div className="mt-1">…and {gapLines.length - 6} more.</div>}
+                  {gapLines.length > 6 && <div className="mt-1">…and {gapLines.length - 6} more</div>}
                 </div>
               )}
 
               {(result.warnings.length > 0 || usedFallback) && (
                 <div className="px-3 py-2 rounded-lg text-xs" style={{ background: 'rgba(176,126,40,0.12)', border: '1px solid var(--color-yellow)', color: 'var(--color-yellow)' }}>
                   <ul className="ml-4 list-disc">
-                    {usedFallback && <li>Some staff had no availability on file — sample availability was used for them.</li>}
+                    {usedFallback && <li>Some staff had no availability on file — sample availability was used for them</li>}
                     {result.warnings.map(w => <li key={w}>{w}</li>)}
                   </ul>
                 </div>
@@ -155,7 +155,7 @@ export function GenerateTemplateModal({ staff, onCreate, onClose }) {
                           </span>
                         </div>
                         {people.length === 0
-                          ? <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>No staffing required.</div>
+                          ? <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>No staffing required</div>
                           : (
                             <div className="flex flex-col gap-0.5">
                               {people.map(p => (

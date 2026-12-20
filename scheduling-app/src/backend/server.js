@@ -19,6 +19,18 @@ process.on('unhandledRejection', (err) => {
   console.error('[unhandled rejection]', err?.message ?? err);
 });
 
+// ── Slack Events List — optional ───────────────────────────────────────────────
+// Independent of the Socket Mode bot below: it only needs the bot token and the
+// List's ID (see slack/eventsList.js).
+const { startEventsListJobs, listId: eventsListId } = require('./slack/eventsList');
+console.log(
+  startEventsListJobs()
+    ? `[slack] Events List sync on (List ${eventsListId()})`
+    : String(process.env.SLACK_ENABLED).toLowerCase() === 'false'
+      ? '[slack] Events List sync off via SLACK_ENABLED=false'
+      : '[slack] Events List sync off — needs SLACK_EVENTS_LIST_ID and SLACK_BOT_TOKEN',
+);
+
 (async () => {
   if (!isConfigured()) {
     const missing = missingVars();

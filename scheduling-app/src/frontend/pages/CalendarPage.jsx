@@ -70,7 +70,7 @@ function CalTimeSelect({ value, onChange, min, max }) {
 }
 
 function EditEventModal({ evt, onSave, onClose }) {
-  const [form, setForm] = useState({ name: evt.name, type: evt.type, start: evt.start, end: evt.end, staffNeeded: evt.staffNeeded, notes: evt.notes || '' });
+  const [form, setForm] = useState({ name: evt.name, type: evt.type, start: evt.start, end: evt.end, staffNeeded: evt.staffNeeded, notes: evt.notes || '', attendees: evt.attendees || '' });
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -97,6 +97,7 @@ function EditEventModal({ evt, onSave, onClose }) {
             <div className="flex-1"><label style={lbl}>End</label><CalTimeSelect value={form.end} onChange={v => setForm(f => ({ ...f, end: Math.max(v, f.start + EVENT_MIN_LEN) }))} min={form.start + EVENT_MIN_LEN}/></div>
           </div>
           <div><label style={lbl}>Staff Needed</label><input type="number" min={1} max={20} value={form.staffNeeded} onChange={e => setForm(f => ({ ...f, staffNeeded: parseInt(e.target.value) || 1 }))} style={inp}/></div>
+          <div><label style={lbl}>Number/Type of Attendees</label><input value={form.attendees} maxLength={200} onChange={e => setForm(f => ({ ...f, attendees: e.target.value }))} style={inp}/></div>
           <div><label style={lbl}>Notes</label><textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} style={{ ...inp, resize: 'none' }}/></div>
         </div>
         <div className="flex gap-2 mt-5 justify-end">
@@ -148,7 +149,7 @@ function EventsPopover({ date, events, x, cellTop, cellBottom, onClose, onEditEv
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '8px' }}>
         {events.length === 0 && (
           <div style={{ fontSize: 12, color: 'var(--color-text-dim)', padding: '6px 4px' }}>
-            {canEdit ? 'No events scheduled.' : "You're not working any events this day."}
+            {canEdit ? 'No events scheduled' : "You're not working any events this day"}
           </div>
         )}
         {events.map(evt => {
@@ -160,6 +161,9 @@ function EventsPopover({ date, events, x, cellTop, cellBottom, onClose, onEditEv
                 <div style={{ fontSize: 10, color: 'var(--color-text-dim)', marginTop: 2 }}>
                   {fmtT(evt.start)} – {fmtT(evt.end)} · {evt.type}
                 </div>
+                {evt.attendees && (
+                  <div style={{ fontSize: 10, color: 'var(--color-text-dim)', marginTop: 1 }}>{evt.attendees}</div>
+                )}
                 {canEdit && evt.staffNeeded > 0 && (
                   <div style={{ fontSize: 10, color: 'var(--color-text-dim)', marginTop: 1 }}>
                     {evt.assignedStaff?.length ?? 0}/{evt.staffNeeded} staff assigned

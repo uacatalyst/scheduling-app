@@ -80,7 +80,7 @@ function describeChange(change, dayLabel) {
 
 /** Rolls one or more change lines into a single notification message. */
 function messageFromDetails(details) {
-  if (details.length === 1) return `Your schedule changed — ${details[0]}`;
+  if (details.length === 1) return `Your schedule changed — ${details[0].replace(/\.$/, "")}`;
   return `Your schedule changed for ${details.length} days. ${details.join(" ")}`;
 }
 

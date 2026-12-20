@@ -316,6 +316,19 @@ function validateEventFields({ start, end, staffNeeded, repeatFrom, repeatUntil 
   return null;
 }
 
+// An event's "Number/Type of Attendees", e.g. "20 high schoolers". Free text the
+// manager types, shown back on the event and copied to the Slack Events List.
+const MAX_ATTENDEES_LENGTH = 200;
+
+function validateAttendees(attendees) {
+  if (attendees === undefined) return null;
+  if (typeof attendees !== "string") return "attendees must be text";
+  if (attendees.length > MAX_ATTENDEES_LENGTH) {
+    return `attendees is too long (max ${MAX_ATTENDEES_LENGTH} characters)`;
+  }
+  return null;
+}
+
 /** The assignedStaff list's shape. Whether the ids exist is the route's job. */
 function validateAssignedStaff(assignedStaff) {
   if (assignedStaff === undefined) return null;
@@ -389,6 +402,7 @@ module.exports = {
   validateDateString,
   validateEventDays,
   validateEventFields,
+  validateAttendees,
   validateAssignedStaff,
   validateTemplateDays,
   validateTemplateShape,

@@ -88,12 +88,12 @@ export default function RequestTimeOffPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!shiftDate) {
-      setDateError('Pick one of your scheduled shifts to drop.');
+      setDateError('Pick one of your scheduled shifts to drop');
       return;
     }
     const selected = new Date(shiftDate + 'T00:00:00');
     if (selected < cutoff) {
-      setDateError('Drop requests must be at least 2 weeks from today.');
+      setDateError('Drop requests must be at least 2 weeks from today');
       return;
     }
     setDateError('');
@@ -144,7 +144,7 @@ export default function RequestTimeOffPage() {
             {formatDisplay(shiftDate)}
           </p>
           <p className="text-xs mt-2" style={{ color: 'var(--color-text-dim)' }}>
-            Your manager will be notified to find coverage.
+            Your manager will be notified to find coverage
           </p>
           <button
             onClick={() => navigate('/my-schedule')}

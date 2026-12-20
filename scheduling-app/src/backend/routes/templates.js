@@ -66,7 +66,7 @@ router.patch("/:id", requireManager, async (req, res) => {
     );
     if (conflict) {
       return res.status(409).json({
-        error: "This template was changed by someone else while you were editing.",
+        error: "This template was changed by someone else while you were editing",
         currentVersion,
       });
     }

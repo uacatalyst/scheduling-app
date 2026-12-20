@@ -202,7 +202,7 @@ export default function AvailabilityPage() {
         >✓</div>
         <h3 className="text-lg font-semibold mb-2" style={{ color: 'var(--color-text)' }}>Availability Sent</h3>
         <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
-          Your weekly availability template has been sent to the manager.
+          Your weekly availability template has been sent to the manager
         </p>
         <button
           onClick={() => setSubmitted(false)}
@@ -282,7 +282,7 @@ export default function AvailabilityPage() {
       {fillError && (
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg mb-3 text-sm"
           style={{ background: 'rgba(200,64,64,0.12)', border: '1px solid rgba(200,64,64,0.35)', color: 'var(--color-red)' }}>
-          <span>Please mark every time slot as available or unavailable before sending.</span>
+          <span>Please mark every time slot as available or unavailable before sending</span>
           <button onClick={() => setFillError(false)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 16, lineHeight: 1, opacity: 0.7 }}>✕</button>
         </div>
       )}

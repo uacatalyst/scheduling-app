@@ -300,7 +300,7 @@ router.patch("/:id", async (req, res) => {
       if (isWithdrawal && existing.type === "pickup" && existing.status === "pending"
         && existing.staffId === req.user?.staffId) {
         return res.status(409).json({
-          error: "Someone already picked this shift up — it's with the manager now.",
+          error: "Someone already picked this shift up — it's with the manager now",
           status: existing.status,
         });
       }
@@ -308,7 +308,7 @@ router.patch("/:id", async (req, res) => {
         return res.status(403).json({ error: "You can only withdraw your own request" });
       }
       return res.status(409).json({
-        error: `This request was already ${existing.status}.`,
+        error: `This request was already ${existing.status}`,
         status: existing.status,
       });
     }

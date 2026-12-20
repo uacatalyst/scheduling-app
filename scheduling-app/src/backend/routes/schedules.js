@@ -96,7 +96,7 @@ async function notifyScheduleChanges(date, beforeStaff, afterStaff) {
 // editor can say more than "changed elsewhere".
 function conflictBody(current) {
   return {
-    error: "This day was changed by someone else while you were editing.",
+    error: "This day was changed by someone else while you were editing",
     currentVersion: current?.version ?? 0,
     lastEditedBy: current?.lastEditedBy?.name ?? null,
     lastEditedAt: current?.lastEditedAt ?? null,

@@ -763,9 +763,9 @@ export default function WeeklyTemplatesPage() {
   // success rather than switching away over the top of an unsaved template.
   async function handleSave({ silent = false } = {}) {
     const trimmed = templateName.trim();
-    if (!trimmed) { setNameError('Template name is required.'); return false; }
+    if (!trimmed) { setNameError('Template name is required'); return false; }
     const duplicate = templates.some(t => t.id !== selectedId && t.name.toLowerCase() === trimmed.toLowerCase());
-    if (duplicate) { setNameError('A template with this name already exists.'); return false; }
+    if (duplicate) { setNameError('A template with this name already exists'); return false; }
     setNameError('');
     templateDaysRef.current[currentDay] = orderedStaff;
     const existingTpl = templates.find(t => t.id === selectedId);
@@ -784,7 +784,7 @@ export default function WeeklyTemplatesPage() {
     try {
       await updateTemplate(selectedId, changes);
     } catch (err) {
-      setNameError(err.message || 'Failed to save template.');
+      setNameError(err.message || 'Failed to save template');
       return false;
     }
     // What was just written is the new baseline, so the editor stops reporting
@@ -803,7 +803,7 @@ export default function WeeklyTemplatesPage() {
     try {
       await removeTemplate(selectedId);
     } catch (err) {
-      setNameError(err.message || 'Failed to delete template.');
+      setNameError(err.message || 'Failed to delete template');
       return;
     }
     loadedIdRef.current  = null;
@@ -1472,7 +1472,7 @@ export default function WeeklyTemplatesPage() {
                 Staff Pool (drag to add)
               </div>
               {poolStaff.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--color-text-dim)', fontStyle: 'italic', textAlign: 'center' }}>All staff added to this day.</div>
+                <div style={{ fontSize: 12, color: 'var(--color-text-dim)', fontStyle: 'italic', textAlign: 'center' }}>All staff added to this day</div>
               ) : (
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
                   {poolStaff.map(s => (

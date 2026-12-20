@@ -725,8 +725,8 @@ function orphanedDutyAlerts(person, kind) {
   return orphanedDutyTurns(person, kind).map(d => ({
     type: alertType,
     text: working
-      ? `${person.name}: ${label} ${formatTime(d.start)}–${formatTime(d.end)} is outside their shift.`
-      : `${person.name} is on ${label} ${formatTime(d.start)}–${formatTime(d.end)} but isn't scheduled to work.`,
+      ? `${person.name}: ${label} ${formatTime(d.start)}–${formatTime(d.end)} is outside their shift`
+      : `${person.name} is on ${label} ${formatTime(d.start)}–${formatTime(d.end)} but isn't scheduled to work`,
   }));
 }
 
@@ -795,7 +795,7 @@ function dutyGapAlerts(staff, kind, dow) {
     if (gapStart === null) return;
     alerts.push({
       type: alertType,
-      text: `No one on ${label} ${formatTime(gapStart)}–${formatTime(end)}.`,
+      text: `No one on ${label} ${formatTime(gapStart)}–${formatTime(end)}`,
     });
     gapStart = null;
   };
@@ -838,7 +838,7 @@ function dutyConcurrencyAlerts(staff, kind) {
         const nameStr = names.length ? `${names.join(', ')} and ${last}` : last;
         alerts.push({
           type: alertType,
-          text: `${nameStr} are all on ${label} at ${formatTime(t)}.`,
+          text: `${nameStr} are all on ${label} at ${formatTime(t)}`,
         });
       }
     }
@@ -886,7 +886,7 @@ export function buildAlerts(staff, events, dow = 1, { disabledDuties } = {}) {
     if (!run) return;
     alerts.push({
       type: 'understaffed',
-      text: `Understaffed ${formatTime(run.start)}–${formatTime(run.end)}: ${run.count}/${run.target} staff.`,
+      text: `Understaffed ${formatTime(run.start)}–${formatTime(run.end)}: ${run.count}/${run.target} staff`,
     });
     run = null;
   };
@@ -929,7 +929,7 @@ export function buildAlerts(staff, events, dow = 1, { disabledDuties } = {}) {
     if (gap > 0) {
       alerts.push({
         type: 'event',
-        text: `Unfilled: "${evt.name}" needs ${gap} more person(s) (${formatTime(evt.start)}–${formatTime(evt.end)}).`,
+        text: `Unfilled: "${evt.name}" needs ${gap} more person(s) (${formatTime(evt.start)}–${formatTime(evt.end)})`,
       });
     }
 
@@ -944,8 +944,8 @@ export function buildAlerts(staff, events, dow = 1, { disabledDuties } = {}) {
         alerts.push({
           type: 'event',
           text: scheduledAtAll
-            ? `${person.name} is assigned to "${evt.name}" but their shift doesn't cover ${formatTime(evt.start)}–${formatTime(evt.end)}.`
-            : `${person.name} is assigned to "${evt.name}" but isn't scheduled to work.`,
+            ? `${person.name} is assigned to "${evt.name}" but their shift doesn't cover ${formatTime(evt.start)}–${formatTime(evt.end)}`
+            : `${person.name} is assigned to "${evt.name}" but isn't scheduled to work`,
         });
       });
   });

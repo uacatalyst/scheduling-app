@@ -359,6 +359,9 @@ export function ApplyTemplateCalendarModal({ templates, allStaff, saveDaySchedul
 
     if (failures.length > 0) {
       let reason = failures[0].err?.message || 'The server rejected the change.';
+      // Server messages come without a closing period, and more sentences
+      // follow this one, so it needs one.
+      if (!/[.!?]$/.test(reason)) reason += '.';
       // A conflict isn't a failure to retry blindly — the day moved underneath
       // the apply, so the manager needs to see the current state before deciding
       // whether they still want the template over the top of it.

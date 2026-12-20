@@ -12,6 +12,8 @@ const eventSchema = new Schema(
     staffNeeded: { type: Number, default: 1 },
     assignedStaff: [{ type: Number }], // Going to be the array of staff ids
     notes: { type: String, default: "" },
+    // "Number/Type of Attendees", e.g. "20 high schoolers". Free text.
+    attendees: { type: String, default: "" },
     days: [{ type: String }], // YYYY-MM-DD strings
     repeating: { type: Boolean, default: false },
     // Optional bounds on a weekly recurrence (YYYY-MM-DD). Unset means
@@ -28,6 +30,22 @@ const eventSchema = new Schema(
     // Documents written before this field existed have no `version`, which the
     // routes treat as 0 so they keep working without a migration.
     version: { type: Number, default: 0 },
+    // The items this event was copied into in the Slack Events List, one per
+    // date (see slack/eventsList.js). Kept so the app can later change exactly
+    // the items it made — today, marking them Completed once their date has
+    // passed. `listId` is stored per item because the List can be switched (a
+    // test copy, then the real one) and an item only exists in the List it was
+    // made in. Written only by the server; the routes never take it from a request.
+    slackItems: {
+      type: [{
+        _id: false,
+        listId: String,
+        itemId: String,
+        date: String, // YYYY-MM-DD, the item's date in Slack
+        completed: { type: Boolean, default: false },
+      }],
+      default: undefined,
+    },
   },
   {
     toJSON: {

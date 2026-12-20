@@ -173,7 +173,7 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
     if (target.type === 'vr')    { const v = orderedStaff[target.staffIndex].vrShifts[target.vrIndex]; return { vrStart: v.start, vrEnd: v.end }; }
     if (target.type === 'oneOnOne') { const o = orderedStaff[target.staffIndex].oneOnOnes[target.oneOnOneIndex]; return { oooKind: o.kind ?? '', oooWith: o.withWhom ?? '', oooStart: o.start, oooEnd: o.end }; }
     const evt = dayEvents.find(e => e.id === target.eventId);
-    return { name: evt?.name||'', type: evt?.type||'program', start: evt?.start||9, end: evt?.end||10, staffNeeded: evt?.staffNeeded||1, notes: evt?.notes||'', repeating: !!evt?.repeating, repeatFrom: evt?.repeatFrom??null, repeatUntil: evt?.repeatUntil??null, days: evt?.days??[] };
+    return { name: evt?.name||'', type: evt?.type||'program', start: evt?.start||9, end: evt?.end||10, staffNeeded: evt?.staffNeeded||1, notes: evt?.notes||'', attendees: evt?.attendees||'', repeating: !!evt?.repeating, repeatFrom: evt?.repeatFrom??null, repeatUntil: evt?.repeatUntil??null, days: evt?.days??[] };
   });
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose(); };
@@ -215,7 +215,7 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
             <div><label style={fl}>1-1 with</label><input type="text" maxLength={200} value={form.oooWith} onChange={e=>setForm(f=>({...f,oooWith:e.target.value}))} placeholder="Who the 1-1 is with" style={ti}/></div>
             <div style={{fontSize:11,color:'var(--color-text-dim)',marginTop:-4}}>
               Shows on the bar as <strong style={{color:'var(--color-text)'}}>{oneOnOneLabel({kind:form.oooKind,withWhom:form.oooWith},{short:true})}</strong>
-              {' — '}{oneOnOneLabel({kind:form.oooKind,withWhom:form.oooWith})} on hover.
+              {' — '}{oneOnOneLabel({kind:form.oooKind,withWhom:form.oooWith})} on hover
             </div>
             <div className="flex gap-3">
               <div className="flex-1"><label style={fl}>Start</label><TimeSelect value={form.oooStart} onChange={v=>setForm(f=>({...f,oooStart:Math.min(v,f.oooEnd-MIN_BAR_LEN)}))} max={form.oooEnd-MIN_BAR_LEN}/></div>
@@ -230,6 +230,7 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
               <div className="flex-1"><label style={fl}>End</label><TimeSelect value={form.end} onChange={v=>setForm(f=>({...f,end:Math.max(v,f.start+EVENT_MIN_LEN)}))} min={form.start+EVENT_MIN_LEN}/></div>
             </div>
             <div><label style={fl}>Staff Needed</label><input type="number" min={1} max={20} value={form.staffNeeded} onChange={e=>setForm(f=>({...f,staffNeeded:parseInt(e.target.value)||1}))} style={ti}/></div>
+            <div><label style={fl}>Number/Type of Attendees</label><input value={form.attendees} maxLength={200} onChange={e=>setForm(f=>({...f,attendees:e.target.value}))} style={ti}/></div>
             <div><label style={fl}>Notes</label><textarea value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} rows={2} style={{...ti,resize:'none'}}/></div>
             {/* Only single-date events can repeat weekly. */}
             <label className="flex items-center gap-2 select-none"
@@ -241,7 +242,7 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
             </label>
             {(form.days?.length ?? 0) > 1 && (
               <p style={{fontSize:11,color:'var(--color-text-dim)',marginTop:-6}}>
-                This event has {form.days.length} dates — repetition is only available for single-date events.
+                This event has {form.days.length} dates — repetition is only available for single-date events
               </p>
             )}
             {form.repeating && (form.days?.length ?? 0) <= 1 && (<div>
@@ -249,7 +250,7 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
               <RangeCalendar from={form.repeatFrom} until={form.repeatUntil}
                 onChange={({from,until})=>setForm(f=>({...f,repeatFrom:from,repeatUntil:until}))}
                 highlightDow={form.days?.[0] ? new Date(form.days[0]+'T00:00:00').getDay() : undefined}/>
-              <p style={{fontSize:11,color:'var(--color-text-dim)',marginTop:6}}>Leave empty to repeat indefinitely.</p>
+              <p style={{fontSize:11,color:'var(--color-text-dim)',marginTop:6}}>Leave empty to repeat indefinitely</p>
             </div>)}
           </>)}
         </div>
@@ -1059,7 +1060,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
         next[t.staffIndex]=p; return next;
       });
     } else if (t.type === 'event') {
-      updateEvent(t.eventId, { name:data.name, type:data.type, start:data.start, end:data.end, staffNeeded:data.staffNeeded, notes:data.notes, repeating:data.repeating, repeatFrom:data.repeatFrom, repeatUntil:data.repeatUntil });
+      updateEvent(t.eventId, { name:data.name, type:data.type, start:data.start, end:data.end, staffNeeded:data.staffNeeded, notes:data.notes, attendees:data.attendees, repeating:data.repeating, repeatFrom:data.repeatFrom, repeatUntil:data.repeatUntil });
     }
   }
 
@@ -1734,7 +1735,7 @@ export default function WeeklyViewPage() {
 
   async function handleSaveTemplate() {
     const trimmed = tplName.trim();
-    if (!trimmed) { setNameError('Template name is required.'); return; }
+    if (!trimmed) { setNameError('Template name is required'); return; }
 
     // Read the week from the backend rather than trusting getDaySchedule. That
     // cache is only ever written by an edit — the per-day fetch in DayEditor
@@ -1768,7 +1769,7 @@ export default function WeeklyViewPage() {
     try {
       await addTemplate({ type:'week', name:trimmed, description:tplDesc.trim(), days });
     } catch (err) {
-      setNameError(err.message || 'Failed to save template.');
+      setNameError(err.message || 'Failed to save template');
       return;
     }
     setSaveModal(false); setTplName(''); setTplDesc(''); setNameError('');

@@ -111,7 +111,7 @@ function AppLayoutInner() {
 
   async function createTemplate() {
     const trimmed = tplName.trim();
-    if (!trimmed) { setTplError('Name is required.'); return; }
+    if (!trimmed) { setTplError('Name is required'); return; }
     // A duplicate name isn't rejected — addTemplate numbers the copy.
     const shape = newTplKind === 'day'
       ? { type: 'day', staff: [] }
@@ -123,7 +123,7 @@ function AppLayoutInner() {
       closeNewTpl();
       navigate('/templates');
     } catch (err) {
-      setTplError(err.message || 'Failed to create template.');
+      setTplError(err.message || 'Failed to create template');
     }
   }
 
@@ -260,7 +260,7 @@ function AppLayoutInner() {
             };
             if (weeklyTpls.length === 0 && dayTpls.length === 0) return (
               <div style={{ fontSize: 12, color: 'var(--color-text-dim)', textAlign: 'center', padding: '12px 4px' }}>
-                No templates yet.
+                No templates yet
               </div>
             );
             return (
@@ -290,7 +290,7 @@ function AppLayoutInner() {
                 try {
                   await removeAllTemplates();
                 } catch (err) {
-                  window.alert(err.message || 'Failed to delete templates.');
+                  window.alert(err.message || 'Failed to delete templates');
                 }
                 setSelectedId(null);
               }

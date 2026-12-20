@@ -154,7 +154,7 @@ router.post("/reset", requireAuth, requireManager, async (req, res) => {
     // their password, so the change-password flow is both safer and correct.
     if (String(user._id) === req.user.id) {
       return res.status(400).json({
-        error: "Use Change Password to change your own — a reset would sign you out first.",
+        error: "Use Change Password to change your own — a reset would sign you out first",
       });
     }
     // Managers reset employees; only the owner resets managers. The owner's own

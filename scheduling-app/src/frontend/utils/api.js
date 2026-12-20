@@ -45,7 +45,7 @@ async function request(path, options = {}) {
     // A 401 with no token isn't an expired session — it's a rejected
     // credential (e.g. a failed login). Surface the server's actual message.
     const detail = await res.json().catch(() => null);
-    throw new Error(detail?.error ?? "Invalid email or password.");
+    throw new Error(detail?.error ?? "Invalid email or password");
   }
 
   if (!res.ok) {

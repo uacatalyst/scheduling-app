@@ -32,15 +32,15 @@ export default function ChangePasswordPage() {
     e.preventDefault();
     setError('');
     if (!forced && !currentPassword) {
-      setError('Enter your current password.');
+      setError('Enter your current password');
       return;
     }
     if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
       return;
     }
     if (password !== confirm) {
-      setError('Passwords do not match.');
+      setError('Passwords do not match');
       return;
     }
     setSubmitting(true);
@@ -84,7 +84,7 @@ export default function ChangePasswordPage() {
           <p className="text-sm mt-1.5" style={{ color: 'var(--color-text-dim)' }}>
             {forced
               ? `Welcome, ${user.name}. Choose your own password to finish setting up your account — you won't need the temporary one again.`
-              : 'Choose a new password for your account.'}
+              : 'Choose a new password for your account'}
           </p>
         </div>
 

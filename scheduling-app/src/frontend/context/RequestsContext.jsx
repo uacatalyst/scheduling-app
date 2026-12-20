@@ -288,14 +288,14 @@ export function RequestsProvider({ children }) {
         addNotification({
           type: 'approval',
           title: 'Pickup Approved',
-          message: `${req.targetName} is now working your ${describeShift(req.requesterShift)} on ${req.dayLabel}.`,
+          message: `${req.targetName} is now working your ${describeShift(req.requesterShift)} on ${req.dayLabel}`,
           from: 'Manager',
           recipients: [req.staffId],
         }).catch(() => {});
         addNotification({
           type: 'shift_change',
           title: 'Pickup Approved',
-          message: `You're now working ${req.staffName}'s ${describeShift(req.requesterShift)} on ${req.dayLabel}.`,
+          message: `You're now working ${req.staffName}'s ${describeShift(req.requesterShift)} on ${req.dayLabel}`,
           from: 'Manager',
           recipients: [req.targetStaffId],
         }).catch(() => {});
@@ -304,7 +304,7 @@ export function RequestsProvider({ children }) {
       addNotification({
         type: 'approval',
         title: 'Request Approved',
-        message: `Your ${TYPE_LABEL[req.type]} request for ${req.dayLabel} has been approved.`,
+        message: `Your ${TYPE_LABEL[req.type]} request for ${req.dayLabel} has been approved`,
         from: 'Manager',
         recipients: [req.staffId],
       }).catch(() => {});
@@ -339,7 +339,7 @@ export function RequestsProvider({ children }) {
         addNotification({
           type: 'shift_change',
           title: 'Back on the Board',
-          message: `${req.targetName}'s pickup of your ${describeShift(req.requesterShift)} on ${req.dayLabel} wasn't approved, so it's back on the board.`,
+          message: `${req.targetName}'s pickup of your ${describeShift(req.requesterShift)} on ${req.dayLabel} wasn't approved, so it's back on the board`,
           from: 'Manager',
           recipients: [req.staffId],
         }).catch(() => {});
@@ -350,7 +350,7 @@ export function RequestsProvider({ children }) {
       addNotification({
         type: 'approval',
         title: 'Request Denied',
-        message: `Your ${TYPE_LABEL[req.type]} request for ${req.dayLabel} was denied.`,
+        message: `Your ${TYPE_LABEL[req.type]} request for ${req.dayLabel} was denied`,
         from: 'Manager',
         recipients: [req.staffId],
       }).catch(() => {});

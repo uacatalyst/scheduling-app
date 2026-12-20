@@ -35,7 +35,7 @@ export default function NotFoundPage() {
         </h1>
 
         <p className="text-sm leading-relaxed mb-8" style={{ color: 'var(--color-text-dim)' }}>
-          The page you're looking for doesn't exist or was moved.
+          The page you're looking for doesn't exist or was moved
         </p>
 
         <button

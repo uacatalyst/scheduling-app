@@ -108,7 +108,7 @@ function PostShiftModal({ me, myName, staff, onPost, onClose }) {
     : steps.filter(t => t >= range.start + MIN_BAR_LEN && (t === shift.end || shift.end - t >= MIN_BAR_LEN));
 
   async function submit() {
-    if (!date || !shift || !range) { setError('Pick a day and the hours you want to give up.'); return; }
+    if (!date || !shift || !range) { setError('Pick a day and the hours you want to give up'); return; }
     setSaving(true);
     setError('');
     try {
@@ -124,7 +124,7 @@ function PostShiftModal({ me, myName, staff, onPost, onClose }) {
       });
       onClose();
     } catch (err) {
-      setError(err.message || 'Could not post that shift.');
+      setError(err.message || 'Could not post that shift');
     } finally {
       setSaving(false);
     }
@@ -159,7 +159,7 @@ function PostShiftModal({ me, myName, staff, onPost, onClose }) {
             ) : workDays.size === 0 ? (
               <div className="px-4 py-4 rounded-lg border text-sm"
                 style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-text-dim)' }}>
-                You don't have any upcoming shifts to post.
+                You don't have any upcoming shifts to post
               </div>
             ) : (
               <ShiftCalendar value={date} onChange={pickDate} isSelectable={d => workDays.has(toDateStr(d))} startMonth={firstMonth} />
@@ -340,7 +340,7 @@ export default function ShiftBoardPage() {
         </div>
         {byDay.length === 0 ? (
           <div className="px-4 py-6 text-sm text-center" style={{ color: 'var(--color-text-dim)' }}>
-            Nothing on the board right now.
+            Nothing on the board right now
           </div>
         ) : byDay.map(({ date, posts }) => (
           <div key={date}>
@@ -369,7 +369,7 @@ export default function ShiftBoardPage() {
                   </div>
                   {mine ? (
                     <button
-                      onClick={() => act(r.id, withdrawRequest, 'Could not take that down.')}
+                      onClick={() => act(r.id, withdrawRequest, 'Could not take that down')}
                       disabled={busyId === r.id}
                       className="px-3 py-1.5 text-xs font-semibold cursor-pointer hover:opacity-80 transition-opacity shrink-0"
                       style={{ background: 'transparent', color: 'var(--color-red)', border: '1px solid var(--color-red)', opacity: busyId === r.id ? 0.5 : 1 }}
@@ -378,7 +378,7 @@ export default function ShiftBoardPage() {
                     </button>
                   ) : me != null && (
                     <RippleButton
-                      onClick={() => act(r.id, claimShift, 'Could not pick that up.')}
+                      onClick={() => act(r.id, claimShift, 'Could not pick that up')}
                       disabled={busy || busyId === r.id}
                       title={busy ? "You're already working during those hours" : undefined}
                       className="px-3 py-1.5 text-xs font-semibold shrink-0"
@@ -407,7 +407,7 @@ export default function ShiftBoardPage() {
               <span className="font-semibold">{r.staffId === me ? 'your' : `${r.staffName}'s`}</span>
               {` ${hoursText(r.requesterShift)} on ${dayLabelOf(r.date)}`}
               {isManager && (
-                <span style={{ color: 'var(--color-text-dim)' }}> — approve or deny it in Notifications.</span>
+                <span style={{ color: 'var(--color-text-dim)' }}> — approve or deny it in Notifications</span>
               )}
             </div>
           ))}

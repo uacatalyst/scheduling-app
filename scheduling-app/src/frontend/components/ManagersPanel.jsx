@@ -28,16 +28,16 @@ export function ManagersPanel({ onCredentials }) {
   const load = useCallback(() => {
     authApi.listManagers()
       .then(rows => { setManagers(rows ?? []); setLoadError(''); })
-      .catch(err => { setManagers([]); setLoadError(err.message || 'Could not load managers.'); });
+      .catch(err => { setManagers([]); setLoadError(err.message || 'Could not load managers'); });
   }, []);
   useEffect(() => { load(); }, [load]);
 
   async function handleAdd() {
     const name = form.name.trim();
     const username = (form.username.trim() || suggestUsername(name)).toLowerCase();
-    if (!name) { setFormError('Name is required.'); return; }
+    if (!name) { setFormError('Name is required'); return; }
     if (!username || /\s/.test(username)) {
-      setFormError('A username is required (no spaces) — it becomes their login.'); return;
+      setFormError('A username is required (no spaces) — it becomes their login'); return;
     }
     setSaving(true);
     try {
@@ -46,7 +46,7 @@ export function ManagersPanel({ onCredentials }) {
       onCredentials({ title: `${name} is now a manager`, username: account.username, tempPassword: account.tempPassword });
       load();
     } catch (err) {
-      setFormError(err.message || 'Failed to add manager.');
+      setFormError(err.message || 'Failed to add manager');
     } finally {
       setSaving(false);
     }
@@ -181,7 +181,7 @@ export function ManagersPanel({ onCredentials }) {
                   autoCapitalize="none" style={textInput} />
               </div>
               <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                Managers can do everything you can except manage other managers.
+                Managers can do everything you can except manage other managers
               </p>
               {formError && <div style={{ fontSize: 12, color: 'var(--color-red)' }}>{formError}</div>}
             </div>

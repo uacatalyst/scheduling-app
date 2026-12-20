@@ -47,7 +47,7 @@ async function notifyRequestSubmitted(request) {
     requestId: String(request._id),
     type: "coverage",
     title: "Drop Shift Request",
-    message: `${staffName} requested to drop their ${dayLabel} shift.${quoted}`,
+    message: `${staffName} requested to drop their ${dayLabel} shift${quoted && "."}${quoted}`,
     from: staffName,
     recipients: "manager",
   });
@@ -56,7 +56,7 @@ async function notifyRequestSubmitted(request) {
     requestId: String(request._id),
     type: "shift_change",
     title: "Request Sent",
-    message: `Your drop-shift request for ${dayLabel} was sent to the manager.`,
+    message: `Your drop-shift request for ${dayLabel} was sent to the manager`,
     from: staffName,
     recipients: [staffId],
   });
@@ -73,7 +73,7 @@ async function notifyRequestWithdrawn(request, previousStatus) {
     requestId: String(request._id),
     type: "shift_change",
     title: "Request Withdrawn",
-    message: `${staffName} withdrew their ${TYPE_LABEL[type] ?? type} request for ${dayLabel} before it was approved.`,
+    message: `${staffName} withdrew their ${TYPE_LABEL[type] ?? type} request for ${dayLabel} before it was approved`,
     from: staffName,
     recipients: "manager",
   });
@@ -109,7 +109,7 @@ async function notifyEventAssigned(event, staffIds) {
 
   const message =
     `You've been assigned to "${event.name}" on ${describeWhen(event)}`
-    + `, ${formatTime(event.start)}–${formatTime(event.end)}.`;
+    + `, ${formatTime(event.start)}–${formatTime(event.end)}`;
 
   return Promise.all(ids.map(id => emit({
     type: "event_assigned",
@@ -139,8 +139,8 @@ async function notifyEventUnassigned(event, staffIds, reason = "removed") {
   const when = describeWhen(event);
   const cancelled = reason === "cancelled";
   const message = cancelled
-    ? `"${event.name}" on ${when} was cancelled — you're no longer assigned to it.`
-    : `You're no longer assigned to "${event.name}" on ${when}.`;
+    ? `"${event.name}" on ${when} was cancelled — you're no longer assigned to it`
+    : `You're no longer assigned to "${event.name}" on ${when}`;
 
   return Promise.all(ids.map(id => emit({
     type: "event_unassigned",
@@ -172,7 +172,7 @@ async function notifyPickupClaimed(request, overLimit = null) {
     requestId: String(request._id),
     type: "coverage",
     title: "Shift Pickup",
-    message: `${targetName} wants to pick up ${staffName}'s ${hours} on ${dayLabel}.${quoted}${warning}`,
+    message: `${targetName} wants to pick up ${staffName}'s ${hours} on ${dayLabel}${quoted || warning ? "." : ""}${quoted}${warning}`,
     from: targetName,
     recipients: "manager",
   });

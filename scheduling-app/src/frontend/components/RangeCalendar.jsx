@@ -134,9 +134,9 @@ export function RangeCalendar({ from, until, onChange, highlightDow }) {
 
       <div style={{ marginTop: 8, fontSize: 11, color: 'var(--color-text-dim)' }}>
         {!fromDate
-          ? 'Click a start date.'
+          ? 'Click a start date'
           : !untilDate
-            ? 'Now click an end date.'
+            ? 'Now click an end date'
             : <>Repeats {from} → {until}{' '}
                 <button
                   type="button"

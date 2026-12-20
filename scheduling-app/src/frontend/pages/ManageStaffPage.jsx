@@ -72,16 +72,16 @@ export default function ManageStaffPage() {
     const name = form.name.trim();
     // Default the username from the name if the manager left it blank.
     const username = (form.username.trim() || suggestUsername(name)).toLowerCase();
-    if (!name) { setError('Name is required.'); return; }
+    if (!name) { setError('Name is required'); return; }
     if (staff.some(s => s.name.toLowerCase() === name.toLowerCase())) {
-      setError('A staff member with this name already exists.'); return;
+      setError('A staff member with this name already exists'); return;
     }
     if (!username || /\s/.test(username)) {
-      setError('A username is required (no spaces) — it becomes their login.'); return;
+      setError('A username is required (no spaces) — it becomes their login'); return;
     }
     const maxHoursPerWeek = parseFloat(form.maxHoursPerWeek);
     if (form.maxHoursPerWeek === '' || Number.isNaN(maxHoursPerWeek) || maxHoursPerWeek <= 0) {
-      setError('Max hours per week is required.'); return;
+      setError('Max hours per week is required'); return;
     }
     setSaving(true);
     try {
@@ -97,7 +97,7 @@ export default function ManageStaffPage() {
       setCopied(false);
       setInviteResult({ title: `${name} is on the roster`, username: account.username, tempPassword: account.tempPassword });
     } catch (err) {
-      setError(err.message || 'Failed to add staff member.');
+      setError(err.message || 'Failed to add staff member');
     } finally {
       setSaving(false);
     }
@@ -146,10 +146,10 @@ export default function ManageStaffPage() {
 
   async function saveRename() {
     const name = renaming.name.trim();
-    if (!name) { setRenameError('Name is required.'); return; }
+    if (!name) { setRenameError('Name is required'); return; }
     if (name === renaming.original) { setRenaming(null); return; }
     if (staff.some(s => s.id !== renaming.id && s.name.toLowerCase() === name.toLowerCase())) {
-      setRenameError('Someone on the roster already has that name.'); return;
+      setRenameError('Someone on the roster already has that name'); return;
     }
     setRenameSaving(true);
     try {
@@ -163,7 +163,7 @@ export default function ManageStaffPage() {
       }
       setRenaming(null);
     } catch (err) {
-      setRenameError(err.message || 'Could not rename.');
+      setRenameError(err.message || 'Could not rename');
     } finally {
       setRenameSaving(false);
     }
@@ -183,7 +183,7 @@ export default function ManageStaffPage() {
   function saveEdit(person) {
     const maxHoursPerWeek = parseFloat(editValue);
     if (editValue === '' || Number.isNaN(maxHoursPerWeek) || maxHoursPerWeek <= 0) {
-      setEditError('Enter a valid number of hours.'); return;
+      setEditError('Enter a valid number of hours'); return;
     }
     updateStaffMaxHours(person.id, maxHoursPerWeek);
     setEditingId(null);
@@ -229,7 +229,7 @@ export default function ManageStaffPage() {
         style={{ borderColor: 'var(--color-border)' }}>
         {staff.length === 0 ? (
           <div className="p-6 text-center text-sm" style={{ color: 'var(--color-text-dim)' }}>
-            No staff on the roster yet.
+            No staff on the roster yet
           </div>
         ) : (
           staff.map((person, i) => {
@@ -363,7 +363,7 @@ export default function ManageStaffPage() {
               style={textInput}
             />
             <p className="text-xs mt-2" style={{ color: 'var(--color-text-dim)' }}>
-              Their login username stays the same.
+              Their login username stays the same
             </p>
             {renameError && <div style={{ fontSize: 12, color: 'var(--color-red)', marginTop: 8 }}>{renameError}</div>}
             <div className="flex gap-2 mt-5 justify-end">

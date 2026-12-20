@@ -602,7 +602,7 @@ export function generateWeeklyTemplate({
         }
 
         warnings.push(
-          `${person.name}: ${name} ${formatTime(sh.start)}–${formatTime(sh.end)} was dropped — it couldn't reach ${minShiftHours}h within their weekly cap.`,
+          `${person.name}: ${name} ${formatTime(sh.start)}–${formatTime(sh.end)} was dropped — it couldn't reach ${minShiftHours}h within their weekly cap`,
         );
       }
 
@@ -662,13 +662,13 @@ export function generateWeeklyTemplate({
   const unavailable = stats.filter((s) => !s.hasAvailability);
   if (unavailable.length) {
     warnings.unshift(
-      `${unavailable.length} staff have no availability on file and were left unscheduled: ${unavailable.map((s) => s.name).join(", ")}.`,
+      `${unavailable.length} staff have no availability on file and were left unscheduled: ${unavailable.map((s) => s.name).join(", ")}`,
     );
   }
   const unused = stats.filter((s) => s.hasAvailability && s.hours === 0);
   if (unused.length) {
     warnings.push(
-      `${unused.length} available staff weren't needed: ${unused.map((s) => s.name).join(", ")}.`,
+      `${unused.length} available staff weren't needed: ${unused.map((s) => s.name).join(", ")}`,
     );
   }
 

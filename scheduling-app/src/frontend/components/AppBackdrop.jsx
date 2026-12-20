@@ -1,9 +1,8 @@
 import { memo } from "react";
 import PixelSnow from "./PixelSnow";
 
-// The pixel weather that fills the page background behind everything: snow,
-// rain, falling leaves or fireflies, moving on to the next each time the page
-// is loaded.
+// The pixel weather that fills the page background behind everything, one per
+// season: snow, rain, fireflies or falling leaves.
 //
 // It only shows in the gaps between the panes: each pane, the sidebar and the top
 // bar paint their own (near-)opaque surface over it. It plays on pure black
@@ -91,27 +90,23 @@ const WEATHER = {
   },
 };
 
-// Picked once per page load (module level): the next one in this order after
-// the previous load's, remembered in localStorage, so each refresh moves on to
-// the next. If storage is unavailable (private mode, blocked storage) it picks
-// one at random.
+// Picked once per page load (module level) by the season, from the month on the
+// viewer's own clock: winter (Dec–Feb) snow, spring (Mar–May) rain, summer
+// (Jun–Aug) fireflies, autumn (Sep–Nov) leaves. Indexed by getMonth(), 0 = Jan.
 //
-// To show a particular one, add ?weather=<name> to the URL (e.g.
-// ?weather=leaves) and reload; that doesn't move the rotation along.
-const ROTATION = ["snow", "rain", "leaves", "fireflies"];
-const STORAGE_KEY = "catalyst.backdropWeather";
+// To see one out of season, add ?weather=<name> to the URL (e.g.
+// ?weather=leaves) and reload.
+const BY_MONTH = [
+  "snow", "snow",
+  "rain", "rain", "rain",
+  "fireflies", "fireflies", "fireflies",
+  "leaves", "leaves", "leaves",
+  "snow",
+];
 const weather = (() => {
   const preview = new URLSearchParams(window.location.search).get("weather");
   if (preview && Object.hasOwn(WEATHER, preview)) return preview;
-  try {
-    // An unknown or missing value gives -1, so it starts over at snow.
-    const previous = ROTATION.indexOf(localStorage.getItem(STORAGE_KEY));
-    const next = ROTATION[(previous + 1) % ROTATION.length];
-    localStorage.setItem(STORAGE_KEY, next);
-    return next;
-  } catch {
-    return ROTATION[Math.floor(Math.random() * ROTATION.length)];
-  }
+  return BY_MONTH[new Date().getMonth()];
 })();
 
 export const AppBackdrop = memo(function AppBackdrop() {

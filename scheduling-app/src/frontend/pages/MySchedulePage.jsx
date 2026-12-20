@@ -324,6 +324,7 @@ function MyEventsPanel({ me, weekDays, events }) {
               <div className="font-semibold" style={{ color: 'var(--color-text)' }}>{evt.name}</div>
               <div className="text-sm mt-1" style={{ color: 'var(--color-text-dim)' }}>
                 {formatTime(evt.start)} – {formatTime(evt.end)}
+                {evt.attendees && <span className="ml-2">· {evt.attendees}</span>}
                 {evt.notes && <span className="ml-2">· {evt.notes}</span>}
               </div>
             </div>

@@ -39,6 +39,7 @@ export default function AddEventPage() {
     end: 11,
     staffNeeded: 1,
     notes: '',
+    attendees: '',
     days: [],
     repeating: false,
     repeatFrom: null,
@@ -50,6 +51,10 @@ export default function AddEventPage() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // Placeholders for alerts that aren't built yet: they tick on and off but
+  // nothing reads them, and they aren't saved with the event.
+  const [alertSchedulingChannel, setAlertSchedulingChannel] = useState(false);
+  const [alertStudentWorkers, setAlertStudentWorkers] = useState(false);
 
   function set(field, value) {
     setForm(prev => {
@@ -167,15 +172,15 @@ export default function AddEventPage() {
     e.preventDefault();
     setError('');
     if (!form.name.trim()) {
-      setError('Event name is required.');
+      setError('Event name is required');
       return;
     }
     if (form.days.length === 0) {
-      setError('Add at least one date.');
+      setError('Add at least one date');
       return;
     }
     if (form.end <= form.start) {
-      setError('End time must be after start time.');
+      setError('End time must be after start time');
       return;
     }
     const assignedStaff = [...new Set(Object.values(form.assignedByDate).flat())];
@@ -183,7 +188,7 @@ export default function AddEventPage() {
     try {
       await addEvent({ ...form, assignedStaff });
     } catch (err) {
-      setError(err.message || 'Failed to save event.');
+      setError(err.message || 'Failed to save event');
       setSaving(false);
       return;
     }
@@ -396,7 +401,7 @@ export default function AddEventPage() {
           </label>
           {multiDate && (
             <p className="text-xs" style={{ color: 'var(--color-text-dim)', marginTop: -6 }}>
-              Only available with a single date — create a separate event for each day it repeats on.
+              Only available with a single date — create a separate event for each day it repeats on
             </p>
           )}
 
@@ -412,7 +417,7 @@ export default function AddEventPage() {
                 highlightDow={form.days[0] ? new Date(form.days[0] + 'T00:00:00').getDay() : undefined}
               />
               <p className="text-xs mt-1.5" style={{ color: 'var(--color-text-dim)' }}>
-                Leave empty to repeat indefinitely.
+                Leave empty to repeat indefinitely
               </p>
             </div>
           )}
@@ -425,7 +430,7 @@ export default function AddEventPage() {
               Assign Staff
             </label>
             <p className="text-xs mb-2.5" style={{ color: 'var(--color-text-dim)' }}>
-              Showing availability for {formatTime(form.start)} – {formatTime(form.end)}.
+              Showing availability for {formatTime(form.start)} – {formatTime(form.end)}
             </p>
 
             {/* Date tabs */}
@@ -532,6 +537,22 @@ export default function AddEventPage() {
           />
         </div>
 
+        {/* Number/Type of Attendees — shown on the event, and copied to the
+            Slack Events List */}
+        <div>
+          <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text)' }}>
+            Number/Type of Attendees
+          </label>
+          <input
+            type="text"
+            value={form.attendees}
+            onChange={e => set('attendees', e.target.value)}
+            maxLength={200}
+            className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+            style={inputStyle}
+          />
+        </div>
+
         {/* Notes */}
         <div>
           <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text)' }}>
@@ -544,6 +565,24 @@ export default function AddEventPage() {
             className="w-full px-3 py-2 rounded-lg border text-sm outline-none resize-none"
             style={inputStyle}
           />
+        </div>
+
+        {/* Alerts — visual only for now (see the state above) */}
+        <div className="flex flex-col gap-2">
+          {[
+            ['Alert scheduling channel', alertSchedulingChannel, setAlertSchedulingChannel],
+            ['Alert student workers', alertStudentWorkers, setAlertStudentWorkers],
+          ].map(([label, checked, setChecked]) => (
+            <label key={label} className="flex items-center gap-2 select-none" style={{ cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={e => setChecked(e.target.checked)}
+                style={{ width: 15, height: 15, accentColor: 'var(--color-accent)', cursor: 'pointer' }}
+              />
+              <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>{label}</span>
+            </label>
+          ))}
         </div>
 
         {error && (

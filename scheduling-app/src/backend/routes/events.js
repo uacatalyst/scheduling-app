@@ -8,9 +8,10 @@ const { sendWriteError } = require("../utils/respond");
 const { updateWithVersion } = require("../utils/optimisticUpdate");
 const { unknownStaffIds } = require("../utils/roster");
 const {
-  validateEventDays, validateEventFields, validateAssignedStaff,
+  validateEventDays, validateEventFields, validateAttendees, validateAssignedStaff,
 } = require("../utils/validate");
 const { notifyEventAssigned, notifyEventUnassigned } = require("../utils/notify");
+const { mirrorNewEvent } = require("../slack/eventsList");
 
 // A repeating event recurs on the weekday of each date in `days`, so listing
 // several dates would silently create a multi-day recurrence — and since staff
@@ -37,12 +38,15 @@ router.get("/", async (req, res) => {
 
 router.post("/", requireManager, async (req, res) => {
   try {
-    const { name, type, start, end, staffNeeded, assignedStaff, notes, days, repeating, repeatFrom, repeatUntil } = req.body;
+    const { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, days, repeating, repeatFrom, repeatUntil } = req.body;
     const daysError = validateEventDays(days);
     if (daysError) return res.status(400).json({ error: daysError });
 
     const fieldError = validateEventFields({ start, end, staffNeeded, repeatFrom, repeatUntil });
     if (fieldError) return res.status(400).json({ error: fieldError });
+
+    const attendeesError = validateAttendees(attendees);
+    if (attendeesError) return res.status(400).json({ error: attendeesError });
 
     const shapeError = validateAssignedStaff(assignedStaff);
     if (shapeError) return res.status(400).json({ error: shapeError });
@@ -56,13 +60,17 @@ router.post("/", requireManager, async (req, res) => {
       return res.status(400).json({ error: `No staff member with id ${missing.join(", ")}` });
     }
 
-    const event = await createWithNextId(Event, { name, type, start, end, staffNeeded, assignedStaff, notes, days, repeating, repeatFrom, repeatUntil });
+    const event = await createWithNextId(Event, { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, days, repeating, repeatFrom, repeatUntil });
 
     // Anyone picked while creating it is being assigned right now, same as if
     // they'd been dragged onto the event afterwards.
     await notifyEventAssigned(event, event.assignedStaff);
 
     res.status(201).json(event);
+
+    // Into the Slack Events List, after answering: Slack can be slow or down,
+    // and neither should hold up or fail saving the event. Never throws.
+    mirrorNewEvent(event);
   } catch (err) {
     sendWriteError(res, err);
   }
@@ -80,12 +88,16 @@ router.patch("/:id", requireManager, async (req, res) => {
       staffNeeded,
       assignedStaff,
       notes,
+      attendees,
       days,
       repeating,
       repeatFrom,
       repeatUntil,
       expectedVersion,
     } = req.body;
+
+    const attendeesError = validateAttendees(attendees);
+    if (attendeesError) return res.status(400).json({ error: attendeesError });
 
     // Loaded once when anything needs to know the event's present state.
     //
@@ -153,7 +165,7 @@ router.patch("/:id", requireManager, async (req, res) => {
 
     const changes = {};
     for (const [k, v] of Object.entries({
-      name, type, start, end, staffNeeded, assignedStaff, notes,
+      name, type, start, end, staffNeeded, assignedStaff, notes, attendees,
       days, repeating, repeatFrom, repeatUntil,
     })) {
       if (v !== undefined) changes[k] = v;
@@ -164,7 +176,7 @@ router.patch("/:id", requireManager, async (req, res) => {
     );
     if (conflict) {
       return res.status(409).json({
-        error: "This event was changed by someone else while you were editing.",
+        error: "This event was changed by someone else while you were editing",
         currentVersion,
       });
     }

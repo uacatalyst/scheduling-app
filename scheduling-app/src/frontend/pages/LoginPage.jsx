@@ -15,7 +15,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     if (!username || !password) {
-      setError('Enter your username and password.');
+      setError('Enter your username and password');
       return;
     }
     setSubmitting(true);
