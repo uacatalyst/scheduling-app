@@ -27,9 +27,13 @@ describe("profileOf", () => {
       .toEqual({ slackUserId: "U123", slackName: "Jamie Torres", avatarUrl: "a192" });
   });
 
-  it("has no photo for someone on Slack's default picture", () => {
-    expect(profileOf(member({ real_name: "Jamie Torres", is_custom_image: false, image_192: "default" })).avatarUrl)
-      .toBeNull();
+  it("uses Slack's default picture for someone who hasn't uploaded one", () => {
+    expect(profileOf(member({ real_name: "Jamie Torres", is_custom_image: false, image_192: "default192" })).avatarUrl)
+      .toBe("default192");
+  });
+
+  it("has no photo only when Slack sends none", () => {
+    expect(profileOf(member({ real_name: "Jamie Torres" })).avatarUrl).toBeNull();
   });
 
   it("falls back through the name fields", () => {

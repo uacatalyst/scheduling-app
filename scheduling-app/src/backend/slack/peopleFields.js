@@ -23,8 +23,8 @@ function candidateEmails(input) {
 
 /**
  * What the app keeps from a Slack account: its ID, the person's name as Slack
- * shows it, and their photo. The photo is null for anyone still on Slack's
- * default picture, so the app keeps showing their initials instead.
+ * shows it, and their photo: the one they uploaded, or Slack's default picture
+ * if they haven't, same as Slack itself shows them.
  */
 function profileOf(member) {
   const p = member.profile ?? {};
@@ -34,7 +34,7 @@ function profileOf(member) {
   return {
     slackUserId: member.id,
     slackName: name,
-    avatarUrl: p.is_custom_image ? (p.image_192 || p.image_72 || null) : null,
+    avatarUrl: p.image_192 || p.image_72 || null,
   };
 }
 

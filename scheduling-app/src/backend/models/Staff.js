@@ -16,8 +16,9 @@ const staffSchema = new Schema(
     vrEnd: { type: Number, default: null },
     maxHoursPerWeek: { type: Number, default: null },
     // Their Slack account, linked on Manage Staff (see slack/people.js). The
-    // photo is their Slack profile picture, null while they're on Slack's
-    // default one. Unset for anyone not linked; the app shows initials then.
+    // photo is their Slack profile picture, or Slack's default one if they
+    // haven't uploaded any. Unset for anyone not linked; the app shows initials
+    // then.
     slackUserId: { type: String },
     slackName: { type: String },
     avatarUrl: { type: String, default: undefined },

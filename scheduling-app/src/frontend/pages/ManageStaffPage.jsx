@@ -418,7 +418,7 @@ export default function ManageStaffPage() {
                       <div className="min-w-0 flex-1">
                         <div className="text-sm truncate" style={{ color: 'var(--color-text)' }}>Linked to {person.slackName || 'Slack'}</div>
                         {!person.avatarUrl && (
-                          <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>No Slack photo yet, so their initials show</div>
+                          <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>Slack sent no photo, so their initials show</div>
                         )}
                       </div>
                       <button
