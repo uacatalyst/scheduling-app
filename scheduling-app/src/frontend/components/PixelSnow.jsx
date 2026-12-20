@@ -7,7 +7,15 @@
 //     in this Vite app and makes the build warn);
 //   - one lint exception is marked where it writes a ref during render;
 //   - a 'rain' variant: a set of streak sprites, and drops spawning at full
-//     speed (see spawn).
+//     speed (see spawn);
+//   - a 'leaf' variant, plus four props, all off by default so snow and rain
+//     look exactly as before:
+//       palette — a list of colors, each particle drawn in one of them (and the
+//                 pile mottled from them) instead of the single `color`;
+//       tumble  — particles flip between their two sprite shapes as they fall;
+//       motion  — 'wander' makes particles drift every which way instead of
+//                 falling, wrapping at the edges;
+//       blink   — 0–1, how much each particle slowly glows and fades out.
 //
 // Mounted by components/AppBackdrop.jsx. Needs no libraries — plain WebGL2. On a
 // browser without WebGL2 it renders nothing and the black backdrop shows.
@@ -82,13 +90,57 @@ const SPRITES = {
     ['@', 'o', 'x', 'x', '.'],
     ['@', 'o', 'o', 'x', 'x', '.', '.'],
     ['@', '@', 'o', 'o', 'x', 'x', 'x', '.', '.']
-  ]
+  ],
+  // Added here (not in the original): autumn leaves, drawn in a `palette` color
+  // ('@' veins brightest, 'x' edges darkest). Small ones are tilted leaves,
+  // large ones maples. The alternates are the same leaf flipped or turned
+  // edge-on, so with `tumble` a leaf flutters as it swaps between them. Written
+  // top-down as they look on screen; upright() turns them for the atlas.
+  leaf: upright([
+    ['o'],
+    ['.ox', 'o@o', 'xo.'],
+    ['..xox', '.xo@o', 'xo@ox', 'o@ox.', '@ox..'],
+    ['...x...', 'x..o..x', 'oo.o.oo', '.oo@oo.', 'xoo@oox', '..o@o..', '...@...'],
+    [
+      '....x....',
+      '.x..o..x.',
+      '.oo.o.oo.',
+      '..oo@oo..',
+      'xooo@ooox',
+      '.oo@@@oo.',
+      '..o.@.o..',
+      '....@....',
+      '....x....'
+    ],
+    ['xox..', 'o@ox.', 'xo@ox', '.xo@o', '..xo@'],
+    ['...x...', '...o...', '..ooo..', '..o@o..', '.oo@oo.', '..o@o..', '...@...'],
+    [
+      '....x....',
+      '....o....',
+      '...ooo...',
+      '...o@o...',
+      '..oo@oo..',
+      '..oo@oo..',
+      '...o@o...',
+      '....@....',
+      '....x....'
+    ]
+  ])
 };
 
-const VARIANTS = ['square', 'round', 'snowflake', 'rain'];
+// The atlas is drawn bottom-up (see rain above); flip sprites written top-down.
+function upright(sprites) {
+  return sprites.map(rows => [...rows].reverse());
+}
+
+const VARIANTS = ['square', 'round', 'snowflake', 'rain', 'leaf'];
 const CELL = 9;
 const LEVELS = 5;
 const SLOTS = 8;
+// palette: up to PALETTE_MAX colors. A particle's color index rides along in its
+// sprite index, as multiples of TINT_STRIDE (which must exceed VARIANTS × SLOTS).
+const PALETTE_MAX = 6;
+const TINT_STRIDE = 64;
 const MAX_FLAKES = 4000;
 const LEVEL_WEIGHTS = [0.46, 0.27, 0.15, 0.08, 0.04];
 const LEVEL_FALL = [16, 24, 34, 48, 66];
@@ -107,12 +159,19 @@ in vec4 aFlake;
 uniform vec2 uGrid;
 uniform vec4 uSizes;
 uniform float uLargest;
+uniform vec3 uPalette[${PALETTE_MAX}];
 flat out ivec2 vOrigin;
 flat out ivec2 vCell;
 flat out int vSize;
 flat out float vLight;
+flat out vec3 vTint;
 void main() {
-  int index = int(aFlake.z + 0.5);
+  int raw = int(aFlake.z + 0.5);
+  int index = raw % ${TINT_STRIDE};
+  int tint = raw / ${TINT_STRIDE};
+  vec3 shade = uPalette[0];
+  for (int i = 1; i < ${PALETTE_MAX}; i++) if (i == tint) shade = uPalette[i];
+  vTint = shade;
   int slot = index % ${SLOTS};
   int variant = index / ${SLOTS};
   int level = slot < ${LEVELS} ? slot : slot - 3;
@@ -131,17 +190,22 @@ const FLAKE_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D uAtlas;
+uniform float uPaletteMode;
 flat in ivec2 vOrigin;
 flat in ivec2 vCell;
 flat in int vSize;
 flat in float vLight;
+flat in vec3 vTint;
 out vec4 outColor;
 void main() {
   ivec2 local = ivec2(gl_FragCoord.xy) - vOrigin;
   if (local.x < 0 || local.y < 0 || local.x >= vSize || local.y >= vSize) discard;
   vec4 texel = texelFetch(uAtlas, vCell + local, 0);
   if (texel.r < 0.5) discard;
-  outColor = vec4(vLight, texel.g * vLight, 0.0, 1.0);
+  // With a palette the buffer holds real color, shaded by the sprite marks;
+  // otherwise it holds body/core brightness that the composite tints.
+  if (uPaletteMode > 0.5) outColor = vec4(vTint * vLight * (0.55 + 0.45 * texel.g), 1.0);
+  else outColor = vec4(vLight, texel.g * vLight, 0.0, 1.0);
 }`;
 
 const PILE = `#version 300 es
@@ -150,6 +214,9 @@ precision highp int;
 uniform sampler2D uPile;
 uniform float uTime;
 uniform float uLight;
+uniform float uPaletteMode;
+uniform vec3 uPalette[${PALETTE_MAX}];
+uniform int uPaletteSize;
 out vec4 outColor;
 
 float hash(vec2 p) {
@@ -172,6 +239,14 @@ void main() {
   float shade = clamp((below - 1.0) / 9.0, 0.0, 1.0) * 3.0;
   float step3 = floor(shade) + step(threshold, fract(shade));
   float body = 0.94 - step3 * 0.13;
+  if (uPaletteMode > 0.5) {
+    // Leaf litter: 2×2 clumps, each a palette color, fixed in place, no glint.
+    int pick = int(hash(floor(vec2(cell) * 0.5) + 17.0) * float(uPaletteSize));
+    vec3 leaf = uPalette[0];
+    for (int i = 1; i < ${PALETTE_MAX}; i++) if (i == pick) leaf = uPalette[i];
+    outColor = vec4(leaf * body, 1.0) * uLight;
+    return;
+  }
   float glint = below <= 3.0 ? step(0.992, hash(vec2(cell) + floor(uTime * 1.1 + hash(vec2(cell.yx)) * 9.0))) : 0.0;
   float core = crest * 0.6 + glint;
   outColor = vec4(body, core, 0.0, 1.0) * uLight;
@@ -227,6 +302,7 @@ uniform float uGlow;
 uniform float uFade;
 uniform float uOpacity;
 uniform float uLightMode;
+uniform float uPaletteMode;
 out vec4 outColor;
 
 float smootherstep(float edge, float x) {
@@ -238,14 +314,21 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uResolution;
   ivec2 cell = ivec2(floor(gl_FragCoord.xy / uPixel));
   vec4 snow = texelFetch(uSnow, clamp(cell, ivec2(0), ivec2(uGrid) - 1), 0);
-  vec2 glow = texture(uGlowMap, gl_FragCoord.xy / (uGrid * uPixel)).rg;
+  vec3 glow = texture(uGlowMap, gl_FragCoord.xy / (uGrid * uPixel)).rgb;
   float edge = uFade * 0.5;
   float mask = smootherstep(edge, uv.x) * smootherstep(edge, 1.0 - uv.x) * smootherstep(edge, uv.y) * smootherstep(edge, 1.0 - uv.y);
   mask *= uOpacity;
   float body = clamp(snow.r * uBrightness, 0.0, 1.0);
   float core = clamp(snow.g * uBrightness, 0.0, 1.0);
   float halo = clamp(glow.r * uGlow * uBrightness, 0.0, 1.0);
-  if (uLightMode > 0.5) {
+  if (uPaletteMode > 0.5) {
+    // The buffer already holds color (see the flake shader): glow it as is.
+    vec3 lit = clamp(snow.rgb * uBrightness, 0.0, 1.0);
+    vec3 spread = clamp(glow * uGlow * uBrightness, 0.0, 1.0);
+    vec3 color = 1.0 - exp(-(lit + spread * 0.55) * 1.6);
+    color *= mask;
+    outColor = vec4(color, max(color.r, max(color.g, color.b)));
+  } else if (uLightMode > 0.5) {
     vec3 tint = mix(uColor, vec3(1.0), clamp(core / max(body, 0.001), 0.0, 1.0) * 0.45);
     float alpha = body * 0.95;
     vec4 color = vec4(tint * alpha, alpha);
@@ -342,6 +425,10 @@ export default function PixelSnow({
   glow = 0.8,
   twinkle = 0.35,
   accumulate = false,
+  palette = null,
+  tumble = false,
+  motion = 'fall',
+  blink = 0,
   mouseInteraction = true,
   intro = true,
   fade = 0,
@@ -369,6 +456,10 @@ export default function PixelSnow({
     glow: Math.max(0, glow),
     twinkle: clamp(twinkle, 0, 1),
     accumulate,
+    palette: Array.isArray(palette) && palette.length ? palette.slice(0, PALETTE_MAX).map(String) : null,
+    tumble: Boolean(tumble),
+    motion: motion === 'wander' ? 'wander' : 'fall',
+    blink: clamp(blink, 0, 1),
     mouseInteraction,
     intro,
     fade: clamp(fade, 0, 1),
@@ -480,6 +571,23 @@ export default function PixelSnow({
       colorCache.set(value, rgb);
       return rgb;
     };
+    const paletteCache = new Map();
+    const toPalette = list => {
+      const key = list.join('|');
+      if (!paletteCache.has(key)) {
+        const data = new Float32Array(PALETTE_MAX * 3);
+        list.forEach((value, i) => data.set(toRgb(value), i * 3));
+        paletteCache.set(key, data);
+      }
+      return paletteCache.get(key);
+    };
+    const setPalette = (entry, s) => {
+      gl.uniform1f(entry.uniforms.uPaletteMode, s.palette ? 1 : 0);
+      if (!s.palette) return;
+      const colors = entry.uniforms['uPalette[0]'];
+      if (colors) gl.uniform3fv(colors, toPalette(s.palette));
+      if (entry.uniforms.uPaletteSize) gl.uniform1i(entry.uniforms.uPaletteSize, s.palette.length);
+    };
 
     const rng = seeded(4271);
     const flakes = [];
@@ -521,6 +629,13 @@ export default function PixelSnow({
         const parallax = 1 - s.depth * (1 - (flake.level + 1) / LEVELS) * 0.75;
         flake.vy = LEVEL_FALL[flake.level] * parallax * s.speed * flake.drift;
       }
+      // Added (not in the original): a palette color, and for wanderers a start
+      // from rest plus a steady drift in which way they turn.
+      flake.tint = s.palette ? Math.floor(rng() * s.palette.length) : 0;
+      if (s.motion === 'wander') {
+        flake.vy = 0;
+        flake.turn = (rng() - 0.5) * 0.8;
+      }
       flake.alt = rng() < 0.5;
       flake.reveal = rng();
       flake.levelSize = s.flakeSize;
@@ -542,7 +657,8 @@ export default function PixelSnow({
       const radius = 120;
       const pushing = state.push > 0.001 && pointer.inside;
       const margin = 24;
-      const settle = s.accumulate && fall > 0 && pile.length > 0;
+      const wander = s.motion === 'wander';
+      const settle = s.accumulate && fall > 0 && pile.length > 0 && !wander;
       for (const flake of flakes) {
         if (flake.levelSize !== s.flakeSize) {
           flake.level = pickLevel(rng(), s);
@@ -550,9 +666,23 @@ export default function PixelSnow({
         }
         const level = flake.level;
         const parallax = 1 - s.depth * (1 - (level + 1) / LEVELS) * 0.75;
-        const swing = Math.sin(state.time * flake.rate + flake.phase) * s.sway * (6 + level * 7);
-        const targetX = (windSpeed * parallax + swing) * flake.drift;
-        const targetY = LEVEL_FALL[level] * parallax * fall * flake.drift;
+        let targetX;
+        let targetY;
+        if (wander) {
+          // Added: heading drifts steadily one way and weaves around that, so
+          // each one meanders on a slow, loopy path at its depth's pace.
+          const heading =
+            flake.phase + state.time * flake.turn + Math.sin(state.time * flake.rate * 0.6 + flake.sparkle) * 1.5;
+          const pace = LEVEL_FALL[level] * parallax * fall * flake.drift;
+          targetX = Math.cos(heading) * pace + windSpeed * parallax * flake.drift;
+          targetY = Math.sin(heading) * pace;
+        } else {
+          const swing = Math.sin(state.time * flake.rate + flake.phase) * s.sway * (6 + level * 7);
+          targetX = (windSpeed * parallax + swing) * flake.drift;
+          targetY = LEVEL_FALL[level] * parallax * fall * flake.drift;
+        }
+        // Added: flip between the sprite and its alternate a few times a second.
+        if (s.tumble) flake.alt = Math.sin(state.time * flake.rate * 2.5 + flake.phase) > 0;
         const ease = 1 - Math.exp(-dt * 2.2);
         flake.vx += (targetX - flake.vx) * ease;
         flake.vy += (targetY - flake.vy) * ease;
@@ -587,7 +717,11 @@ export default function PixelSnow({
             }
           }
         }
-        if (fall >= 0 ? flake.y > view.height + margin : flake.y < -margin) {
+        if (wander) {
+          // Added: wanderers wrap top↔bottom (just off-screen) rather than respawn.
+          if (flake.y < -margin) flake.y += view.height + margin * 2;
+          else if (flake.y > view.height + margin) flake.y -= view.height + margin * 2;
+        } else if (fall >= 0 ? flake.y > view.height + margin : flake.y < -margin) {
           spawn(flake, s, true);
           flake.reveal = -1;
           if (fall < 0) flake.y = view.height + 10 + rng() * 30;
@@ -654,12 +788,15 @@ export default function PixelSnow({
             ? 1
             : clamp((sweep - flake.y / view.height - flake.reveal * 0.25) / 0.35, 0, 1);
         if (reveal <= 0) continue;
+        // Added: blink — glow up and fade out over a few seconds, dark between.
+        const pulse = s.blink ? Math.max(0, Math.sin(state.time * flake.rate * 1.6 + flake.sparkle)) : 0;
+        const lit = 1 - s.blink + s.blink * pulse * pulse;
         const slot = level >= 2 && flake.alt ? level + 3 : level;
         const o = count * 4;
         instances[o] = flake.x / view.pixel;
         instances[o + 1] = flake.y / view.pixel;
-        instances[o + 2] = s.variant * SLOTS + slot;
-        instances[o + 3] = Math.min(1, depthLight * (0.85 + spark * 0.6)) * reveal * reveal;
+        instances[o + 2] = s.variant * SLOTS + slot + (flake.tint || 0) * TINT_STRIDE;
+        instances[o + 3] = Math.min(1, depthLight * (0.85 + spark * 0.6)) * lit * reveal * reveal;
         count++;
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, snow.framebuffer);
@@ -681,6 +818,7 @@ export default function PixelSnow({
         gl.uniform1i(pileProgram.uniforms.uPile, 0);
         gl.uniform1f(pileProgram.uniforms.uTime, state.time);
         gl.uniform1f(pileProgram.uniforms.uLight, 1 - s.depth * 0.1);
+        setPalette(pileProgram, s);
         gl.bindVertexArray(quadVao);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
@@ -690,6 +828,7 @@ export default function PixelSnow({
         gl.uniform2f(flake.uniforms.uGrid, snow.width, snow.height);
         gl.uniform4f(flake.uniforms.uSizes, sizes[1], sizes[2], sizes[3], 0);
         gl.uniform1f(flake.uniforms.uLargest, sizes[4]);
+        setPalette(flake, s);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
         gl.uniform1i(flake.uniforms.uAtlas, 0);
@@ -739,6 +878,7 @@ export default function PixelSnow({
       gl.uniform1f(c.uFade, s.fade);
       gl.uniform1f(c.uOpacity, s.opacity);
       gl.uniform1f(c.uLightMode, s.lightMode ? 1 : 0);
+      setPalette(composite, s);
       bindTexture(composite, 'uSnow', 0, snow.texture);
       bindTexture(composite, 'uGlowMap', 1, up[0].texture);
       run(composite, null, canvas.width, canvas.height);

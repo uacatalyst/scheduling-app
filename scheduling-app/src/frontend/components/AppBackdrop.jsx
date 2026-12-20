@@ -1,11 +1,12 @@
 import { memo } from "react";
 import PixelSnow from "./PixelSnow";
 
-// The falling pixel weather that fills the page background behind everything:
-// snow or rain, switching each time the page is loaded.
+// The pixel weather that fills the page background behind everything: snow,
+// rain, falling leaves or fireflies, moving on to the next each time the page
+// is loaded.
 //
 // It only shows in the gaps between the panes: each pane, the sidebar and the top
-// bar paint their own (near-)opaque surface over it. It falls on pure black
+// bar paint their own (near-)opaque surface over it. It plays on pure black
 // (.app-backdrop in index.css); on a browser without WebGL2 PixelSnow draws
 // nothing and just the black shows.
 //
@@ -16,12 +17,8 @@ import PixelSnow from "./PixelSnow";
 // memo with no props: AppLayout re-renders every second for the sidebar clock, and
 // without it the effect would re-render (and re-apply its settings) on every tick.
 //
-// To remove the feature: delete this file, PixelSnow.jsx and PixelSnow.css, drop
-// the <AppBackdrop /> line in layout/AppLayout.jsx, and remove the .app-backdrop
-// rule from index.css.
 
-// Same color, glow and opacity for both, so they share a look; what differs is
-// the shape and the motion.
+// The shared look; each weather below overrides whatever it needs to.
 const SHARED = {
   color: "#ffffff",
   pixelSize: 2,
@@ -48,26 +45,72 @@ const WEATHER = {
   // toward the longer, nearer streaks rather than far-off dots.
   rain: {
     variant: "rain",
-    density: 0.35,
-    speed: 10,
+    density: 0.45,
+    speed: 7.5,
     flakeSize: 1.4,
     sway: 0,
     twinkle: 0,
     accumulate: false,
   },
+  // Leaves in warm colors, swinging wide side to side and fluttering as they
+  // come down, piling into mottled leaf litter at the bottom. Fewer than snow
+  // and tipped toward bigger ones; more opaque, since color on black reads
+  // darker than white does.
+  leaves: {
+    variant: "leaf",
+    palette: ["#ff8a3d", "#ffb347", "#e8553a", "#ffd25e", "#c97b3d"],
+    density: 0.2,
+    speed: 0.35,
+    flakeSize: 1.3,
+    sway: 1.6,
+    wind: 0.35,
+    twinkle: 0,
+    tumble: true,
+    accumulate: true,
+    opacity: 0.9,
+  },
+  // A sparse scatter of yellow-green dots meandering in every direction, each
+  // slowly glowing up and fading out. Less depth dimming than the others so the
+  // far, small ones still show, and a stronger glow for the soft halo.
+  fireflies: {
+    variant: "round",
+    color: "#dcff70",
+    motion: "wander",
+    blink: 1,
+    density: 0.07,
+    speed: 0.6,
+    flakeSize: 1,
+    depth: 0.5,
+    sway: 0,
+    wind: 0,
+    twinkle: 0,
+    accumulate: false,
+    brightness: 1.5,
+    glow: 1.8,
+    opacity: 0.9,
+  },
 };
 
-// Picked once per page load (module level), alternating with the previous load
-// so a reload always flips it. Remembered in localStorage; if that's unavailable
-// (private mode, blocked storage) it falls back to a coin flip.
+// Picked once per page load (module level): the next one in this order after
+// the previous load's, remembered in localStorage, so each refresh moves on to
+// the next. If storage is unavailable (private mode, blocked storage) it picks
+// one at random.
+//
+// To show a particular one, add ?weather=<name> to the URL (e.g.
+// ?weather=leaves) and reload; that doesn't move the rotation along.
+const ROTATION = ["snow", "rain", "leaves", "fireflies"];
 const STORAGE_KEY = "catalyst.backdropWeather";
 const weather = (() => {
+  const preview = new URLSearchParams(window.location.search).get("weather");
+  if (preview && Object.hasOwn(WEATHER, preview)) return preview;
   try {
-    const next = localStorage.getItem(STORAGE_KEY) === "snow" ? "rain" : "snow";
+    // An unknown or missing value gives -1, so it starts over at snow.
+    const previous = ROTATION.indexOf(localStorage.getItem(STORAGE_KEY));
+    const next = ROTATION[(previous + 1) % ROTATION.length];
     localStorage.setItem(STORAGE_KEY, next);
     return next;
   } catch {
-    return Math.random() < 0.5 ? "snow" : "rain";
+    return ROTATION[Math.floor(Math.random() * ROTATION.length)];
   }
 })();
 
