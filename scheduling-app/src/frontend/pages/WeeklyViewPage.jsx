@@ -19,6 +19,7 @@ import { BarColorPicker } from '../components/BarColorPicker';
 // import { VrToggle } from '../components/VrToggle';
 import { RippleButton } from '../components/RippleButton';
 import { useSettings } from '../context/SettingsContext';
+import { eventFields, onlyShownFields } from '../utils/eventCategory';
 
 const TOTAL_HOURS = HOURS_END - HOURS_START;
 const NAME_COL    = 140;
@@ -173,7 +174,7 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
     if (target.type === 'vr')    { const v = orderedStaff[target.staffIndex].vrShifts[target.vrIndex]; return { vrStart: v.start, vrEnd: v.end }; }
     if (target.type === 'oneOnOne') { const o = orderedStaff[target.staffIndex].oneOnOnes[target.oneOnOneIndex]; return { oooKind: o.kind ?? '', oooWith: o.withWhom ?? '', oooStart: o.start, oooEnd: o.end }; }
     const evt = dayEvents.find(e => e.id === target.eventId);
-    return { name: evt?.name||'', type: evt?.type||'program', start: evt?.start||9, end: evt?.end||10, staffNeeded: evt?.staffNeeded||1, notes: evt?.notes||'', attendees: evt?.attendees||'', repeating: !!evt?.repeating, repeatFrom: evt?.repeatFrom??null, repeatUntil: evt?.repeatUntil??null, days: evt?.days??[] };
+    return { name: evt?.name||'', type: evt?.type||'program', start: evt?.start||9, end: evt?.end||10, staffNeeded: evt?.staffNeeded||1, notes: evt?.notes||'', attendees: evt?.attendees||'', category: evt?.category??null, repeating: !!evt?.repeating, repeatFrom: evt?.repeatFrom??null, repeatUntil: evt?.repeatUntil??null, days: evt?.days??[] };
   });
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose(); };
@@ -224,15 +225,17 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
           </>)}
           {target.type === 'event' && (<>
             <div><label style={fl}>Event Name</label><input type="text" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} style={ti}/></div>
-            <div><label style={fl}>Type</label><select value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))} style={ti}>{EVENT_TYPES.map(t=><option key={t} value={t}>{t[0].toUpperCase()+t.slice(1)}</option>)}</select></div>
+            {/* Only the fields this kind of event has (utils/eventCategory.js). */}
+            {eventFields(form.category).type && <div><label style={fl}>Type</label><select value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))} style={ti}>{EVENT_TYPES.map(t=><option key={t} value={t}>{t[0].toUpperCase()+t.slice(1)}</option>)}</select></div>}
             <div className="flex gap-3">
               <div className="flex-1"><label style={fl}>Start</label><TimeSelect value={form.start} onChange={v=>setForm(f=>({...f,start:Math.min(v,f.end-EVENT_MIN_LEN)}))} max={form.end-EVENT_MIN_LEN}/></div>
               <div className="flex-1"><label style={fl}>End</label><TimeSelect value={form.end} onChange={v=>setForm(f=>({...f,end:Math.max(v,f.start+EVENT_MIN_LEN)}))} min={form.start+EVENT_MIN_LEN}/></div>
             </div>
             <div><label style={fl}>Staff Needed</label><input type="number" min={1} max={20} value={form.staffNeeded} onChange={e=>setForm(f=>({...f,staffNeeded:parseInt(e.target.value)||1}))} style={ti}/></div>
-            <div><label style={fl}>Number/Type of Attendees</label><input value={form.attendees} maxLength={200} onChange={e=>setForm(f=>({...f,attendees:e.target.value}))} style={ti}/></div>
-            <div><label style={fl}>Notes</label><textarea value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} rows={2} style={{...ti,resize:'none'}}/></div>
+            {eventFields(form.category).attendees && <div><label style={fl}>Number/Type of Attendees</label><input value={form.attendees} maxLength={200} onChange={e=>setForm(f=>({...f,attendees:e.target.value}))} style={ti}/></div>}
+            {eventFields(form.category).details && <div><label style={fl}>Details</label><textarea value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} rows={2} style={{...ti,resize:'none'}}/></div>}
             {/* Only single-date events can repeat weekly. */}
+            {eventFields(form.category).repeat && (<>
             <label className="flex items-center gap-2 select-none"
               style={{ cursor: (form.days?.length ?? 0) > 1 ? 'not-allowed' : 'pointer', opacity: (form.days?.length ?? 0) > 1 ? 0.5 : 1 }}>
               <input type="checkbox" disabled={(form.days?.length ?? 0) > 1} checked={form.repeating && (form.days?.length ?? 0) <= 1}
@@ -252,6 +255,7 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
                 highlightDow={form.days?.[0] ? new Date(form.days[0]+'T00:00:00').getDay() : undefined}/>
               <p style={{fontSize:11,color:'var(--color-text-dim)',marginTop:6}}>Leave empty to repeat indefinitely</p>
             </div>)}
+            </>)}
           </>)}
         </div>
         <div className="flex gap-2 mt-5 justify-end">
@@ -1060,7 +1064,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
         next[t.staffIndex]=p; return next;
       });
     } else if (t.type === 'event') {
-      updateEvent(t.eventId, { name:data.name, type:data.type, start:data.start, end:data.end, staffNeeded:data.staffNeeded, notes:data.notes, attendees:data.attendees, repeating:data.repeating, repeatFrom:data.repeatFrom, repeatUntil:data.repeatUntil });
+      updateEvent(t.eventId, onlyShownFields({ name:data.name, type:data.type, start:data.start, end:data.end, staffNeeded:data.staffNeeded, notes:data.notes, attendees:data.attendees, repeating:data.repeating, repeatFrom:data.repeatFrom, repeatUntil:data.repeatUntil }, data.category));
     }
   }
 

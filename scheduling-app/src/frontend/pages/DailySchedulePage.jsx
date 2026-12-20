@@ -18,6 +18,7 @@ import { ContextMenu } from '../components/ContextMenu';
 import { BarColorPicker } from '../components/BarColorPicker';
 import { RippleButton } from '../components/RippleButton';
 import { useSettings } from '../context/SettingsContext';
+import { eventFields, onlyShownFields } from '../utils/eventCategory';
 
 const TOTAL_HOURS = HOURS_END - HOURS_START;
 // Grid lines across each timeline row: every hour, plus a fainter one at :30.
@@ -670,7 +671,7 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
       return { oooKind: ooo.kind ?? '', oooWith: ooo.withWhom ?? '', oooStart: ooo.start, oooEnd: ooo.end };
     }
     const evt = allEvents.find(e => e.id === target.eventId);
-    return { name: evt?.name || '', type: evt?.type || 'program', start: evt?.start || 9, end: evt?.end || 10, staffNeeded: evt?.staffNeeded || 1, notes: evt?.notes || '', attendees: evt?.attendees || '', repeating: !!evt?.repeating, repeatFrom: evt?.repeatFrom ?? null, repeatUntil: evt?.repeatUntil ?? null, days: evt?.days ?? [] };
+    return { name: evt?.name || '', type: evt?.type || 'program', start: evt?.start || 9, end: evt?.end || 10, staffNeeded: evt?.staffNeeded || 1, notes: evt?.notes || '', attendees: evt?.attendees || '', category: evt?.category ?? null, repeating: !!evt?.repeating, repeatFrom: evt?.repeatFrom ?? null, repeatUntil: evt?.repeatUntil ?? null, days: evt?.days ?? [] };
   });
 
   useEffect(() => {
@@ -788,12 +789,15 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
                 <label style={fieldLabel}>Event Name</label>
                 <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} style={textInput} />
               </div>
+              {/* Only the fields this kind of event has (utils/eventCategory.js). */}
+              {eventFields(form.category).type && (
               <div>
                 <label style={fieldLabel}>Type</label>
                 <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={textInput}>
                   {EVENT_TYPES.map(t => <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
                 </select>
               </div>
+              )}
               <div className="flex gap-3">
                 <div className="flex-1">
                   <label style={fieldLabel}>Start</label>
@@ -808,15 +812,20 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
                 <label style={fieldLabel}>Staff Needed</label>
                 <input type="number" min={1} max={20} value={form.staffNeeded} onChange={e => setForm(f => ({ ...f, staffNeeded: parseInt(e.target.value) || 1 }))} style={textInput} />
               </div>
+              {eventFields(form.category).attendees && (
               <div>
                 <label style={fieldLabel}>Number/Type of Attendees</label>
                 <input value={form.attendees} maxLength={200} onChange={e => setForm(f => ({ ...f, attendees: e.target.value }))} style={textInput} />
               </div>
+              )}
+              {eventFields(form.category).details && (
               <div>
-                <label style={fieldLabel}>Notes</label>
+                <label style={fieldLabel}>Details</label>
                 <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} style={{ ...textInput, resize: 'none' }} />
               </div>
+              )}
               {/* Only single-date events can repeat weekly. */}
+              {eventFields(form.category).repeat && (<>
               <label
                 className="flex items-center gap-2 select-none"
                 style={{
@@ -859,6 +868,7 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
                   </p>
                 </div>
               )}
+              </>)}
             </>
           )}
         </div>
@@ -1653,7 +1663,7 @@ export default function DailySchedulePage() {
         return next;
       });
     } else if (t.type === 'event') {
-      schedule.updateEvent(t.eventId, { name: data.name, type: data.type, start: data.start, end: data.end, staffNeeded: data.staffNeeded, notes: data.notes, attendees: data.attendees, repeating: data.repeating, repeatFrom: data.repeatFrom, repeatUntil: data.repeatUntil });
+      schedule.updateEvent(t.eventId, onlyShownFields({ name: data.name, type: data.type, start: data.start, end: data.end, staffNeeded: data.staffNeeded, notes: data.notes, attendees: data.attendees, repeating: data.repeating, repeatFrom: data.repeatFrom, repeatUntil: data.repeatUntil }, data.category));
     }
   }
 

@@ -8,7 +8,7 @@ const { sendWriteError } = require("../utils/respond");
 const { updateWithVersion } = require("../utils/optimisticUpdate");
 const { unknownStaffIds } = require("../utils/roster");
 const {
-  validateEventDays, validateEventFields, validateAttendees, validateAssignedStaff,
+  validateEventDays, validateEventFields, validateAttendees, validateCategory, validateAssignedStaff,
 } = require("../utils/validate");
 const { notifyEventAssigned, notifyEventUnassigned } = require("../utils/notify");
 const { mirrorNewEvent } = require("../slack/eventsList");
@@ -38,7 +38,7 @@ router.get("/", async (req, res) => {
 
 router.post("/", requireManager, async (req, res) => {
   try {
-    const { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, days, repeating, repeatFrom, repeatUntil } = req.body;
+    const { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, category, days, repeating, repeatFrom, repeatUntil } = req.body;
     const daysError = validateEventDays(days);
     if (daysError) return res.status(400).json({ error: daysError });
 
@@ -47,6 +47,10 @@ router.post("/", requireManager, async (req, res) => {
 
     const attendeesError = validateAttendees(attendees);
     if (attendeesError) return res.status(400).json({ error: attendeesError });
+
+    // Set once at creation; editing an event never changes its kind.
+    const categoryError = validateCategory(category);
+    if (categoryError) return res.status(400).json({ error: categoryError });
 
     const shapeError = validateAssignedStaff(assignedStaff);
     if (shapeError) return res.status(400).json({ error: shapeError });
@@ -60,7 +64,7 @@ router.post("/", requireManager, async (req, res) => {
       return res.status(400).json({ error: `No staff member with id ${missing.join(", ")}` });
     }
 
-    const event = await createWithNextId(Event, { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, days, repeating, repeatFrom, repeatUntil });
+    const event = await createWithNextId(Event, { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, category, days, repeating, repeatFrom, repeatUntil });
 
     // Anyone picked while creating it is being assigned right now, same as if
     // they'd been dragged onto the event afterwards.

@@ -3,8 +3,10 @@
 // Copies events made in the app into the Slack Events List (the Events tab in
 // #catalyst-general), and keeps their Status current.
 //
-//   - Creating an event adds one List item per date (see eventsListFields.js
-//     for what goes in each cell). Repeating events are skipped for now.
+//   - Creating a CATalyst External Event adds one List item per date (see
+//     eventsListFields.js for what goes in each cell). Internal events, and
+//     events made before the External/Internal popup, stay out of Slack.
+//     Repeating events are skipped too, though only internal ones can repeat.
 //   - Every hour, items the app made whose date has passed are switched from
 //     Upcoming to Completed. Items people add in Slack are never touched.
 //   - Editing or deleting an event in the app does not change Slack yet.
@@ -85,7 +87,7 @@ async function createListItems(event, id = listId()) {
  * request is answered first, and this finishes in the background.
  */
 async function mirrorNewEvent(event) {
-  if (!isEnabled() || event.repeating || !event.days?.length) return;
+  if (!isEnabled() || event.category !== "external" || event.repeating || !event.days?.length) return;
   try {
     const made = await createListItems(event);
     if (made.length) {

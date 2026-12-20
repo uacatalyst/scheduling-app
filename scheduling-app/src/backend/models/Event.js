@@ -14,6 +14,9 @@ const eventSchema = new Schema(
     notes: { type: String, default: "" },
     // "Number/Type of Attendees", e.g. "20 high schoolers". Free text.
     attendees: { type: String, default: "" },
+    // Picked from the Add Event popup. External events go to the Slack Events
+    // List; internal ones don't. Unset on events made before the popup existed.
+    category: { type: String, enum: ["external", "internal"] },
     days: [{ type: String }], // YYYY-MM-DD strings
     repeating: { type: Boolean, default: false },
     // Optional bounds on a weekly recurrence (YYYY-MM-DD). Unset means

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useScheduleContext } from '../context/ScheduleContext';
 import { useAuth } from '../context/AuthContext';
 import { EVENT_TYPES } from '../../data/mockData';
+import { eventFields, onlyShownFields, eventTypeLabel } from '../utils/eventCategory';
 import { getEventsForDate, toDateStr, buildSavedScheduleMap, personForDate, timeSteps, EVENT_MIN_LEN } from '../utils/scheduleUtils';
 import { schedulesApi } from '../utils/api';
 import { ArrowLeftIcon } from '../components/ArrowLeftIcon';
@@ -78,6 +79,8 @@ function EditEventModal({ evt, onSave, onClose }) {
   }, [onClose]);
   const inp = { width: '100%', padding: '6px 8px', borderRadius: 6, fontSize: 12, boxSizing: 'border-box', background: 'var(--color-muted)', border: '1px solid var(--color-border)', color: 'var(--color-text)' };
   const lbl = { display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--color-text-dim)', marginBottom: 4 };
+  // Only the fields this kind of event has (utils/eventCategory.js).
+  const shows = eventFields(evt.category);
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.6)' }} onClick={onClose} onMouseDown={e => e.stopPropagation()}>
       <div className="w-full max-w-sm mx-4 rounded-xl border p-5" style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }} onClick={e => e.stopPropagation()}>
@@ -87,22 +90,24 @@ function EditEventModal({ evt, onSave, onClose }) {
         </div>
         <div className="flex flex-col gap-3">
           <div><label style={lbl}>Event Name</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} style={inp}/></div>
+          {shows.type && (
           <div><label style={lbl}>Type</label>
             <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={inp}>
               {EVENT_TYPES.map(t => <option key={t} value={t}>{t[0].toUpperCase()+t.slice(1)}</option>)}
             </select>
           </div>
+          )}
           <div className="flex gap-3">
             <div className="flex-1"><label style={lbl}>Start</label><CalTimeSelect value={form.start} onChange={v => setForm(f => ({ ...f, start: Math.min(v, f.end - EVENT_MIN_LEN) }))} max={form.end - EVENT_MIN_LEN}/></div>
             <div className="flex-1"><label style={lbl}>End</label><CalTimeSelect value={form.end} onChange={v => setForm(f => ({ ...f, end: Math.max(v, f.start + EVENT_MIN_LEN) }))} min={form.start + EVENT_MIN_LEN}/></div>
           </div>
           <div><label style={lbl}>Staff Needed</label><input type="number" min={1} max={20} value={form.staffNeeded} onChange={e => setForm(f => ({ ...f, staffNeeded: parseInt(e.target.value) || 1 }))} style={inp}/></div>
-          <div><label style={lbl}>Number/Type of Attendees</label><input value={form.attendees} maxLength={200} onChange={e => setForm(f => ({ ...f, attendees: e.target.value }))} style={inp}/></div>
-          <div><label style={lbl}>Notes</label><textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} style={{ ...inp, resize: 'none' }}/></div>
+          {shows.attendees && <div><label style={lbl}>Number/Type of Attendees</label><input value={form.attendees} maxLength={200} onChange={e => setForm(f => ({ ...f, attendees: e.target.value }))} style={inp}/></div>}
+          {shows.details && <div><label style={lbl}>Details</label><textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} style={{ ...inp, resize: 'none' }}/></div>}
         </div>
         <div className="flex gap-2 mt-5 justify-end">
           <button onClick={onClose} style={{ padding: '7px 16px', borderRadius: 8, fontSize: 13, cursor: 'pointer', background: 'var(--color-muted)', color: 'var(--color-text-dim)', border: '1px solid var(--color-border)' }}>Cancel</button>
-          <button onClick={() => onSave(form)} style={{ padding: '7px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer', background: 'var(--color-button)', color: 'var(--color-button-text)', border: 'none' }}>Save Changes</button>
+          <button onClick={() => onSave(onlyShownFields(form, evt.category))} style={{ padding: '7px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer', background: 'var(--color-button)', color: 'var(--color-button-text)', border: 'none' }}>Save Changes</button>
         </div>
       </div>
     </div>
@@ -159,7 +164,7 @@ function EventsPopover({ date, events, x, cellTop, cellBottom, onClose, onEditEv
               <div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text)' }}>{evt.name}</div>
                 <div style={{ fontSize: 10, color: 'var(--color-text-dim)', marginTop: 2 }}>
-                  {fmtT(evt.start)} – {fmtT(evt.end)} · {evt.type}
+                  {fmtT(evt.start)} – {fmtT(evt.end)} · {eventTypeLabel(evt)}
                 </div>
                 {evt.attendees && (
                   <div style={{ fontSize: 10, color: 'var(--color-text-dim)', marginTop: 1 }}>{evt.attendees}</div>

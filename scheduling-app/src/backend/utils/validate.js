@@ -329,6 +329,16 @@ function validateAttendees(attendees) {
   return null;
 }
 
+// Which button was picked in the Add Event popup. Optional, so older clients
+// and scripts that don't send it still work.
+const EVENT_CATEGORIES = ["external", "internal"];
+
+function validateCategory(category) {
+  if (category === undefined) return null;
+  if (!EVENT_CATEGORIES.includes(category)) return "category must be external or internal";
+  return null;
+}
+
 /** The assignedStaff list's shape. Whether the ids exist is the route's job. */
 function validateAssignedStaff(assignedStaff) {
   if (assignedStaff === undefined) return null;
@@ -403,6 +413,7 @@ module.exports = {
   validateEventDays,
   validateEventFields,
   validateAttendees,
+  validateCategory,
   validateAssignedStaff,
   validateTemplateDays,
   validateTemplateShape,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useFillToWindowBottom } from '../hooks/useFillToWindowBottom';
 import { useScheduleContext } from '../context/ScheduleContext';
 import { formatTime, staffForDateFromSaved, stretchShiftsToCoverEvents, mergeStaffShifts, shiftsOf, timeSteps, EVENT_MIN_LEN } from '../utils/scheduleUtils';
@@ -8,6 +8,8 @@ import { HOURS_START, HOURS_END, EVENT_TYPES } from '../../data/mockData';
 import { DateInput } from '../components/DateInput';
 import { RangeCalendar } from '../components/RangeCalendar';
 import { RippleButton } from '../components/RippleButton';
+import { EventKindPicker } from '../components/EventKindPicker';
+import { EVENT_CATEGORY_LABELS, isEventCategory, eventFields, onlyShownFields } from '../utils/eventCategory';
 
 
 function formatDateLabel(dateStr) {
@@ -28,9 +30,31 @@ const inputStyle = {
 const shiftLabel = shifts =>
   shifts.map(sh => `${formatTime(sh.start)} – ${formatTime(sh.end)}`).join(', ');
 
+/**
+ * The kind comes from the link (?kind=external|internal), set by the popup the
+ * sidebar's Add Event tab opens. Reached without one, the page asks itself.
+ * Keyed by kind, so switching kinds starts a fresh form.
+ */
 export default function AddEventPage() {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const kind = params.get('kind');
+  if (!isEventCategory(kind)) {
+    return (
+      <EventKindPicker
+        onPick={k => setParams({ kind: k }, { replace: true })}
+        onCancel={() => navigate('/')}
+      />
+    );
+  }
+  return <AddEventForm key={kind} kind={kind} />;
+}
+
+function AddEventForm({ kind }) {
   const { addEvent, staff, getDaySchedule } = useScheduleContext();
   const navigate = useNavigate();
+  // Which fields this kind has — see utils/eventCategory.js.
+  const shows = eventFields(kind);
 
   const [form, setForm] = useState({
     name: '',
@@ -186,7 +210,7 @@ export default function AddEventPage() {
     const assignedStaff = [...new Set(Object.values(form.assignedByDate).flat())];
     setSaving(true);
     try {
-      await addEvent({ ...form, assignedStaff });
+      await addEvent(onlyShownFields({ ...form, assignedStaff, category: kind }, kind));
     } catch (err) {
       setError(err.message || 'Failed to save event');
       setSaving(false);
@@ -256,7 +280,7 @@ export default function AddEventPage() {
       <div className="mb-6 p-4 sm:p-5 rounded-md border glass-surface text-center"
         style={{ borderColor: 'var(--color-border)' }}>
         <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>
-          Add Event
+          {EVENT_CATEGORY_LABELS[kind]}
         </h2>
       </div>
 
@@ -279,7 +303,8 @@ export default function AddEventPage() {
           />
         </div>
 
-        {/* Event Type */}
+        {/* Event Type — internal events only */}
+        {shows.type && (
         <div>
           <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text)' }}>
             Event Type
@@ -297,6 +322,7 @@ export default function AddEventPage() {
             ))}
           </select>
         </div>
+        )}
 
         {/* Time range */}
         <div className="flex gap-4">
@@ -380,7 +406,9 @@ export default function AddEventPage() {
               ))}
             </div>
           )}
-          {/* Weekly repetition applies to one date only — see the note below. */}
+          {/* Weekly repetition — internal events only, and one date only (see
+              the note below). */}
+          {shows.repeat && (<>
           <label
             className="flex items-center gap-2 select-none"
             style={{ cursor: multiDate ? 'not-allowed' : 'pointer', opacity: multiDate ? 0.5 : 1 }}
@@ -421,6 +449,7 @@ export default function AddEventPage() {
               </p>
             </div>
           )}
+          </>)}
         </div>
 
         {/* Staff Assignment */}
@@ -537,8 +566,9 @@ export default function AddEventPage() {
           />
         </div>
 
-        {/* Number/Type of Attendees — shown on the event, and copied to the
-            Slack Events List */}
+        {/* Number/Type of Attendees — external events only. Shown on the
+            event, and copied to the Slack Events List */}
+        {shows.attendees && (
         <div>
           <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text)' }}>
             Number/Type of Attendees
@@ -552,11 +582,14 @@ export default function AddEventPage() {
             style={inputStyle}
           />
         </div>
+        )}
 
-        {/* Notes */}
+        {/* Details — external events only. The event's notes, copied to the
+            Slack Events List's Details */}
+        {shows.details && (
         <div>
           <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text)' }}>
-            Other Information
+            Details
           </label>
           <textarea
             value={form.notes}
@@ -566,8 +599,11 @@ export default function AddEventPage() {
             style={inputStyle}
           />
         </div>
+        )}
 
-        {/* Alerts — visual only for now (see the state above) */}
+        {/* Alerts — external events only, and visual only for now (see the
+            state above) */}
+        {shows.alerts && (
         <div className="flex flex-col gap-2">
           {[
             ['Alert scheduling channel', alertSchedulingChannel, setAlertSchedulingChannel],
@@ -584,6 +620,7 @@ export default function AddEventPage() {
             </label>
           ))}
         </div>
+        )}
 
         {error && (
           <p className="text-sm" style={{ color: '#f87171' }}>{error}</p>

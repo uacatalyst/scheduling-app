@@ -12,6 +12,7 @@ import { GenerateTemplateModal } from "../GenerateTemplateModal";
 import { WEEK_DAY_NAMES } from "../../utils/scheduleUtils";
 import { LoaderCircleIcon } from "../LoaderCircleIcon";
 import { AppBackdrop } from "../AppBackdrop";
+import { EventKindPicker } from "../EventKindPicker";
 
 const managerNav = [
   { to: "/",               label: "Daily Schedule" },
@@ -79,6 +80,8 @@ function AppLayoutInner() {
   const isTemplates = location.pathname === '/templates';
   const [applyTplOpen, setApplyTplOpen] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
+  // Add Event asks which kind first, so its tab opens this rather than the page.
+  const [eventPickerOpen, setEventPickerOpen] = useState(false);
 
   // Build a weekly template from submitted availability, then open it in the
   // editor so the manager can adjust before it's used.
@@ -160,8 +163,14 @@ function AppLayoutInner() {
       key={to}
       to={to}
       end={to === "/"}
-      onClick={() => {
+      onClick={e => {
         setTplDrawerOpen(false);
+        if (to === "/add-event") {
+          e.preventDefault();
+          setDrawerOpen(false);
+          setEventPickerOpen(true);
+          return;
+        }
         if (to === "/weekly" && location.pathname !== "/weekly") setWeeklyViewLoading(true);
         if (to === "/team-schedule" && location.pathname !== "/team-schedule") setTeamScheduleLoading(true);
       }}
@@ -539,6 +548,13 @@ function AppLayoutInner() {
           <Outlet />
         </main>
       </div>
+
+      {eventPickerOpen && (
+        <EventKindPicker
+          onPick={kind => { setEventPickerOpen(false); navigate(`/add-event?kind=${kind}`); }}
+          onCancel={() => setEventPickerOpen(false)}
+        />
+      )}
 
       {/* New template modal */}
       {newTplStep && (
