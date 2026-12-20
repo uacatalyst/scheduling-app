@@ -32,6 +32,8 @@ export default function ManageStaffPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [removingId, setRemovingId] = useState(null);
+  // The person the Remove confirmation is asking about, while it's open.
+  const [confirmRemove, setConfirmRemove] = useState(null);
   // Availability lives in its own collection, so it has to be fetched
   // separately from the roster. Only submittedAt is used here.
   const [availabilityRows, setAvailabilityRows] = useState(null);   // null = loading
@@ -353,7 +355,7 @@ export default function ManageStaffPage() {
                     {resettingId === person.id ? 'Resetting…' : 'Reset Password'}
                   </button>
                   <button
-                    onClick={() => handleRemove(person)}
+                    onClick={() => setConfirmRemove(person)}
                     disabled={removingId === person.id}
                     className="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer hover:opacity-80 transition-opacity"
                     style={{ background: 'transparent', color: 'var(--color-red)', border: '1px solid var(--color-red)', opacity: removingId === person.id ? 0.5 : 1 }}
@@ -370,6 +372,44 @@ export default function ManageStaffPage() {
       {/* The owner also manages the manager accounts. */}
       {user?.owner && (
         <ManagersPanel onCredentials={result => { setCopied(false); setInviteResult(result); }} />
+      )}
+
+      {/* Remove confirmation. Removing someone also deletes their login and
+          availability and takes them off every schedule (routes/staff.js), so
+          it takes a second click. Cancel has focus, so Enter backs out */}
+      {confirmRemove && (
+        <div
+          className="fixed inset-0 z-[9998] flex items-center justify-center"
+          style={{ background: 'rgba(0,0,0,0.6)' }}
+          onClick={() => setConfirmRemove(null)}
+          onKeyDown={e => { if (e.key === 'Escape') setConfirmRemove(null); }}
+        >
+          <div
+            className="w-full max-w-sm mx-4 rounded-xl border p-5"
+            style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>Remove {confirmRemove.name}?</h3>
+            <p className="text-sm mt-1.5 leading-snug" style={{ color: 'var(--color-text-dim)' }}>
+              This deletes their login and availability and takes them off every schedule, and it can't be undone
+            </p>
+            <div className="flex gap-2 mt-5 justify-end">
+              <button
+                autoFocus
+                onClick={() => setConfirmRemove(null)}
+                style={{ padding: '7px 16px', borderRadius: 8, fontSize: 13, cursor: 'pointer', background: 'var(--color-muted)', color: 'var(--color-text-dim)', border: '1px solid var(--color-border)' }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { const person = confirmRemove; setConfirmRemove(null); handleRemove(person); }}
+                style={{ padding: '7px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer', background: 'var(--color-red)', color: 'white', border: '1px solid var(--color-red)' }}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Rename modal */}
