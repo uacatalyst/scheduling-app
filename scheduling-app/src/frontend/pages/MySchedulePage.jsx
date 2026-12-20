@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useScheduleContext } from '../context/ScheduleContext';
+import { StaffFace } from '../components/StaffFace';
 import { HOURS_START, HOURS_END } from '../../data/mockData';
 import {
   formatTime,
@@ -69,7 +70,7 @@ function WeekHeader({ me, weekDays, onPrev, onNext, shiftsCount, hoursCount, eve
           className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
           style={{ background: 'var(--color-accent)', color: 'white' }}
         >
-          {me.name.split(' ').map(n => n[0]).join('')}
+          <StaffFace id={me.id} name={me.name} />
         </div>
         <div className="min-w-0">
           <div className="font-bold text-lg leading-tight truncate" style={{ color: 'var(--color-text)' }}>

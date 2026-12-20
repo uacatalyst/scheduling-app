@@ -19,6 +19,7 @@ import { BarColorPicker } from '../components/BarColorPicker';
 import { RippleButton } from '../components/RippleButton';
 import { useSettings } from '../context/SettingsContext';
 import { eventFields, onlyShownFields } from '../utils/eventCategory';
+import { StaffFace } from '../components/StaffFace';
 import { StaffNeededInput } from '../components/StaffNeededInput';
 
 const TOTAL_HOURS = HOURS_END - HOURS_START;
@@ -274,7 +275,7 @@ function ScheduleGrid({
               }}>
               <div className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
                 style={{ background: 'var(--color-muted)', color: 'var(--color-text-dim)' }}>
-                {person.name.split(' ').map(n => n[0]).join('')}
+                <StaffFace id={person.id} name={person.name} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="font-medium truncate">{person.name}</div>

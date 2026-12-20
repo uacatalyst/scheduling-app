@@ -11,6 +11,7 @@ const Template = require("../models/Template");
 const { createWithNextId } = require("../utils/sequentialId");
 const { requireManager } = require("../middleware/auth");
 const { sendWriteError } = require("../utils/respond");
+const slackPeople = require("../slack/people");
 
 // Every key a week template's `days` map can use. See the delete cascade below.
 const DAY_KEYS = [
@@ -92,6 +93,67 @@ router.post("/", requireManager, async (req, res) => {
       maxHoursPerWeek: maxHoursPerWeek ?? null,
     });
     res.status(201).json(person);
+  } catch (err) {
+    sendWriteError(res, err);
+  }
+});
+
+// PUT /api/staff/:id/slack   { email }
+// Links someone to their Slack account by the email it uses, or by their NetID
+// (tried at arizona.edu and email.arizona.edu). Saves the account's ID, name
+// and photo; the email itself isn't kept.
+
+router.put("/:id/slack", requireManager, async (req, res) => {
+  try {
+    if (!slackPeople.isEnabled()) {
+      return res.status(503).json({ error: "Slack isn't connected on this server" });
+    }
+    const emails = slackPeople.candidateEmails(req.body?.email);
+    if (!emails.length) {
+      return res.status(400).json({ error: "Enter an email address or a NetID" });
+    }
+    const person = await Staff.findById(req.params.id);
+    if (!person) return res.status(404).json({ error: "Not found" });
+
+    let member;
+    try {
+      member = await slackPeople.findSlackMember(emails);
+    } catch (err) {
+      console.error(`[slack] looking up a Slack account failed: ${err?.data?.error ?? err?.message}`);
+      return res.status(502).json({ error: "Couldn't reach Slack, try again in a minute" });
+    }
+    if (!member || member.is_bot) {
+      return res.status(404).json({ error: `No Slack account uses ${emails.join(" or ")}` });
+    }
+    if (member.deleted) {
+      return res.status(404).json({ error: "That Slack account has been deactivated" });
+    }
+
+    const clash = await Staff.findOne({ _id: { $ne: person._id }, slackUserId: member.id }).lean();
+    if (clash) {
+      return res.status(409).json({ error: `That Slack account is already linked to ${clash.name}` });
+    }
+
+    person.set(slackPeople.profileOf(member));
+    await person.save();
+    res.json(person);
+  } catch (err) {
+    sendWriteError(res, err);
+  }
+});
+
+// DELETE /api/staff/:id/slack
+// Unlinks their Slack account; the app goes back to showing their initials.
+
+router.delete("/:id/slack", requireManager, async (req, res) => {
+  try {
+    const person = await Staff.findByIdAndUpdate(
+      req.params.id,
+      { $unset: { slackUserId: 1, slackName: 1, avatarUrl: 1 } },
+      { new: true },
+    );
+    if (!person) return res.status(404).json({ error: "Not found" });
+    res.json(person);
   } catch (err) {
     sendWriteError(res, err);
   }

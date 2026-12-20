@@ -185,6 +185,24 @@ export function useSchedule() {
     return updated;
   }, []);
 
+  // Linking or unlinking someone's Slack account changes their photo.
+  const setSlackFields = (staffId, updated) =>
+    setStaff(prev => prev.map(s => s.id === staffId
+      ? { ...s, slackUserId: updated.slackUserId, slackName: updated.slackName, avatarUrl: updated.avatarUrl }
+      : s));
+
+  const linkStaffSlack = useCallback(async (staffId, email) => {
+    const updated = await staffApi.linkSlack(staffId, email);
+    setSlackFields(staffId, updated);
+    return updated;
+  }, []);
+
+  const unlinkStaffSlack = useCallback(async (staffId) => {
+    const updated = await staffApi.unlinkSlack(staffId);
+    setSlackFields(staffId, updated);
+    return updated;
+  }, []);
+
   const addStaff = useCallback(async (person) => {
     const created = await staffApi.create(person);
     setStaff(prev => [...prev, created]);
@@ -242,6 +260,8 @@ export function useSchedule() {
     unassignStaffFromEvent,
     updateStaffMaxHours,
     updateStaffName,
+    linkStaffSlack,
+    unlinkStaffSlack,
     addStaff,
     removeStaff,
     goToNextDay,

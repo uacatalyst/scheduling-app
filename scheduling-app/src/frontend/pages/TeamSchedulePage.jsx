@@ -3,6 +3,7 @@ import { useScheduleContext } from '../context/ScheduleContext';
 import { useAuth } from '../context/AuthContext';
 import { formatTime, getStaffForDate, mergeStaffOverrides, toDateStr, getEventsForDate, oneOnOneLabel } from '../utils/scheduleUtils';
 import { useSettings } from '../context/SettingsContext';
+import { StaffFace } from '../components/StaffFace';
 import { HOURS_START, HOURS_END } from '../../data/mockData';
 import { schedulesApi } from '../utils/api';
 import { ArrowLeftIcon } from '../components/ArrowLeftIcon';
@@ -85,7 +86,7 @@ function ReadOnlyDayBox({ date, staff, events, currentStaffId }) {
           <div key={person.id} style={{ display:'flex', borderBottom: i < staff.length-1 ? '1px solid var(--color-border)' : 'none', opacity: person.shifts?.length>0 ? 1 : 0.38, background: isMe ? 'rgba(33,111,138,0.16)' : undefined }}>
             <div style={{ width:NAME_COL, flexShrink:0, display:'flex', alignItems:'center', gap:4, padding:'0 6px', height:ROW_H, borderRight:'1px solid var(--color-border)' }}>
               <div style={{ width:18, height:18, borderRadius:'50%', background: isMe ? 'var(--color-accent)' : 'var(--color-muted)', color: isMe ? 'white' : 'var(--color-text-dim)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:8, fontWeight:700, flexShrink:0 }}>
-                {person.name.split(' ').map(n=>n[0]).join('')}
+                <StaffFace id={person.id} name={person.name} />
               </div>
               <div style={{ minWidth:0, flex:1 }}>
                 <div style={{ fontSize:11, fontWeight:600, color: isMe ? 'var(--color-accent)' : 'var(--color-text)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', display:'flex', alignItems:'center', gap:4 }}>

@@ -31,6 +31,16 @@ console.log(
       : '[slack] Events List sync off — needs SLACK_EVENTS_LIST_ID and SLACK_BOT_TOKEN',
 );
 
+// ── Staff photos from Slack — optional ─────────────────────────────────────────
+// Re-reads linked staff members' Slack profile pictures daily (see
+// slack/people.js). Linking itself happens on Manage Staff.
+const { startStaffPhotoJobs } = require('./slack/people');
+console.log(
+  startStaffPhotoJobs()
+    ? '[slack] Staff photo refresh on (daily)'
+    : '[slack] Staff photo refresh off — needs SLACK_BOT_TOKEN',
+);
+
 (async () => {
   if (!isConfigured()) {
     const missing = missingVars();

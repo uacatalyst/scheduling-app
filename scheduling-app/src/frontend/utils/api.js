@@ -121,6 +121,10 @@ export const staffApi = {
   update: (id, body) =>
     request(`/staff/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   remove: (id) => request(`/staff/${id}`, { method: "DELETE" }),
+  // Link to the Slack account using this email (or NetID), or unlink.
+  linkSlack: (id, email) =>
+    request(`/staff/${id}/slack`, { method: "PUT", body: JSON.stringify({ email }) }),
+  unlinkSlack: (id) => request(`/staff/${id}/slack`, { method: "DELETE" }),
 };
 
 // ── Events ────────────────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import { authApi, availabilityApi } from '../utils/api';
 import { RippleButton } from '../components/RippleButton';
 import { ManagersPanel } from '../components/ManagersPanel';
 import { useAuth } from '../context/AuthContext';
+import { StaffFace } from '../components/StaffFace';
 
 const emptyForm = { name: '', username: '', maxHoursPerWeek: '' };
 
@@ -24,7 +25,7 @@ function suggestUsername(name) {
 }
 
 export default function ManageStaffPage() {
-  const { staff, addStaff, removeStaff, updateStaffMaxHours, updateStaffName } = useScheduleContext();
+  const { staff, addStaff, removeStaff, updateStaffMaxHours, updateStaffName, linkStaffSlack, unlinkStaffSlack } = useScheduleContext();
   const { user } = useAuth();
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
@@ -63,6 +64,11 @@ export default function ManageStaffPage() {
   const [renaming, setRenaming] = useState(null);
   const [renameError, setRenameError] = useState('');
   const [renameSaving, setRenameSaving] = useState(false);
+  // The Slack part of the same dialog. Linking saves straight away, apart from
+  // the name's Save button, so the result (whose photo it found) shows at once.
+  const [slackInput, setSlackInput] = useState('');
+  const [slackError, setSlackError] = useState('');
+  const [slackBusy, setSlackBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
   function openForm() { setForm(emptyForm); setError(''); setFormOpen(true); }
@@ -142,6 +148,35 @@ export default function ManageStaffPage() {
   function openRename(person) {
     setRenaming({ id: person.id, name: person.name, original: person.name });
     setRenameError('');
+    setSlackInput('');
+    setSlackError('');
+  }
+
+  async function linkSlack() {
+    const email = slackInput.trim();
+    if (!email) { setSlackError('Enter their Slack email or NetID'); return; }
+    setSlackBusy(true);
+    setSlackError('');
+    try {
+      await linkStaffSlack(renaming.id, email);
+      setSlackInput('');
+    } catch (err) {
+      setSlackError(err.message || 'Could not link Slack');
+    } finally {
+      setSlackBusy(false);
+    }
+  }
+
+  async function unlinkSlack() {
+    setSlackBusy(true);
+    setSlackError('');
+    try {
+      await unlinkStaffSlack(renaming.id);
+    } catch (err) {
+      setSlackError(err.message || 'Could not unlink Slack');
+    } finally {
+      setSlackBusy(false);
+    }
   }
 
   async function saveRename() {
@@ -251,7 +286,7 @@ export default function ManageStaffPage() {
                 <div className="contents lg:flex items-center gap-3 min-w-0">
                   <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
                     style={{ background: 'var(--color-muted)', color: 'var(--color-text-dim)' }}>
-                    {person.name.split(' ').map(n => n[0]).join('')}
+                    <StaffFace id={person.id} name={person.name} />
                   </div>
                   <div className="contents lg:block min-w-0">
                     <div className="text-sm font-medium truncate min-w-0" style={{ color: 'var(--color-text)' }}>{person.name}</div>
@@ -302,11 +337,11 @@ export default function ManageStaffPage() {
                 <div className="w-full flex items-center justify-center gap-2 shrink-0 lg:w-auto lg:justify-start">
                   <button
                     onClick={() => openRename(person)}
-                    title="Change how this employee's name appears"
+                    title="Change this employee's name or link their Slack account"
                     className="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer hover:opacity-80 transition-opacity"
                     style={{ background: 'transparent', color: 'var(--color-text-dim)', border: '1px solid var(--color-border)' }}
                   >
-                    Edit Name
+                    Edit Profile
                   </button>
                   <button
                     onClick={() => handleReset(person)}
@@ -350,7 +385,7 @@ export default function ManageStaffPage() {
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>Edit Name</h3>
+              <h3 className="text-base font-bold" style={{ color: 'var(--color-text)' }}>Edit Profile</h3>
               <button onClick={() => setRenaming(null)} style={{ background: 'none', border: 'none', color: 'var(--color-text-dim)', cursor: 'pointer', fontSize: 18 }}>✕</button>
             </div>
             <label style={fieldLabel}>Name</label>
@@ -366,6 +401,69 @@ export default function ManageStaffPage() {
               Their login username stays the same
             </p>
             {renameError && <div style={{ fontSize: 12, color: 'var(--color-red)', marginTop: 8 }}>{renameError}</div>}
+
+            {/* Slack account: where their photo comes from. */}
+            {(() => {
+              const person = staff.find(s => s.id === renaming.id);
+              const linked = Boolean(person?.slackUserId);
+              return (
+                <div className="mt-5 pt-4" style={{ borderTop: '1px solid var(--color-border)' }}>
+                  <label style={fieldLabel}>Slack account</label>
+                  {linked ? (
+                    <div className="flex items-center gap-2.5 mb-3">
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+                        style={{ background: 'var(--color-muted)', color: 'var(--color-text-dim)' }}>
+                        <StaffFace id={person.id} name={person.name} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm truncate" style={{ color: 'var(--color-text)' }}>Linked to {person.slackName || 'Slack'}</div>
+                        {!person.avatarUrl && (
+                          <div className="text-xs" style={{ color: 'var(--color-text-dim)' }}>No Slack photo yet, so their initials show</div>
+                        )}
+                      </div>
+                      <button
+                        onClick={unlinkSlack}
+                        disabled={slackBusy}
+                        className="text-xs font-semibold cursor-pointer hover:opacity-80 shrink-0"
+                        style={{ color: 'var(--color-red)', background: 'none', border: 'none', padding: '2px 4px', opacity: slackBusy ? 0.5 : 1 }}
+                      >
+                        Unlink
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-xs mb-2" style={{ color: 'var(--color-text-dim)' }}>
+                      Not linked, so their initials show
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="email"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder={linked ? 'Different Slack email or NetID' : 'Slack email or NetID'}
+                      value={slackInput}
+                      onChange={e => { setSlackInput(e.target.value); setSlackError(''); }}
+                      onKeyDown={e => { if (e.key === 'Enter') linkSlack(); if (e.key === 'Escape') setRenaming(null); }}
+                      style={{ ...textInput, flex: 1, minWidth: 0 }}
+                    />
+                    <button
+                      onClick={linkSlack}
+                      disabled={slackBusy}
+                      className="cursor-pointer hover:opacity-80 shrink-0"
+                      style={{ padding: '7px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600, background: 'var(--color-muted)', color: 'var(--color-text)', border: '1px solid var(--color-border)', opacity: slackBusy ? 0.6 : 1 }}
+                    >
+                      {slackBusy ? 'Linking…' : linked ? 'Relink' : 'Link'}
+                    </button>
+                  </div>
+                  <p className="text-xs mt-2" style={{ color: 'var(--color-text-dim)' }}>
+                    Their Slack email, or a NetID to try @arizona.edu and @email.arizona.edu
+                  </p>
+                  {slackError && <div style={{ fontSize: 12, color: 'var(--color-red)', marginTop: 8 }}>{slackError}</div>}
+                </div>
+              );
+            })()}
+
             <div className="flex gap-2 mt-5 justify-end">
               <button onClick={() => setRenaming(null)} style={{ padding: '7px 16px', borderRadius: 8, fontSize: 13, cursor: 'pointer', background: 'var(--color-muted)', color: 'var(--color-text-dim)', border: '1px solid var(--color-border)' }}>
                 Cancel

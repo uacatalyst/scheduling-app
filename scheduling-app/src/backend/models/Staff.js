@@ -15,6 +15,12 @@ const staffSchema = new Schema(
     vrStart: { type: Number, default: null },
     vrEnd: { type: Number, default: null },
     maxHoursPerWeek: { type: Number, default: null },
+    // Their Slack account, linked on Manage Staff (see slack/people.js). The
+    // photo is their Slack profile picture, null while they're on Slack's
+    // default one. Unset for anyone not linked; the app shows initials then.
+    slackUserId: { type: String },
+    slackName: { type: String },
+    avatarUrl: { type: String, default: undefined },
   },
   {
     // Rename _id → id and strip __v in every JSON response.
