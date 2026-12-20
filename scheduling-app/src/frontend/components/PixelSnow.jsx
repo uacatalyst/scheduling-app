@@ -6,8 +6,8 @@
 //   - its 'use client' line is dropped (a Next.js directive that means nothing
 //     in this Vite app and makes the build warn);
 //   - one lint exception is marked where it writes a ref during render;
-//   - a 'rain' variant: a set of streak sprites, and drops spawning at full
-//     speed (see spawn);
+//   - a 'rain' variant: a set of streak sprites (with CELL raised so the
+//     longest fit), and drops spawning at full speed (see spawn);
 //   - a 'leaf' variant, plus four props, all off by default so snow and rain
 //     look exactly as before:
 //       palette — a list of colors, each particle drawn in one of them (and the
@@ -83,13 +83,13 @@ const SPRITES = {
   // '@' head goes, with the tail fading 'o' → 'x' above it.
   rain: [
     ['@'],
-    ['@', 'o', 'x'],
-    ['@', 'o', 'o', 'x', 'x'],
-    ['@', '@', 'o', 'o', 'x', 'x', 'x'],
+    ['@', 'o', 'x', 'x'],
+    ['@', 'o', 'o', 'o', 'x', 'x', 'x'],
     ['@', '@', 'o', 'o', 'o', 'x', 'x', 'x', 'x'],
-    ['@', 'o', 'x', 'x', '.'],
-    ['@', 'o', 'o', 'x', 'x', '.', '.'],
-    ['@', '@', 'o', 'o', 'x', 'x', 'x', '.', '.']
+    ['@', '@', 'o', 'o', 'o', 'o', 'x', 'x', 'x', 'x', 'x', 'x'],
+    ['@', 'o', 'o', 'x', 'x', 'x', '.'],
+    ['@', 'o', 'o', 'o', 'x', 'x', 'x', '.', '.'],
+    ['@', '@', 'o', 'o', 'o', 'x', 'x', 'x', 'x', 'x', '.', '.']
   ],
   // Added here (not in the original): autumn leaves, drawn in a `palette` color
   // ('@' veins brightest, 'x' edges darkest). Small ones are tilted leaves,
@@ -134,7 +134,9 @@ function upright(sprites) {
 }
 
 const VARIANTS = ['square', 'round', 'snowflake', 'rain', 'leaf'];
-const CELL = 9;
+// Raised from 9 in the original so the longest rain streaks (12 rows) fit; the
+// other sprites are unchanged and just sit in the corner of a bigger cell.
+const CELL = 12;
 const LEVELS = 5;
 const SLOTS = 8;
 // palette: up to PALETTE_MAX colors. A particle's color index rides along in its
