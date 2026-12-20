@@ -19,6 +19,7 @@ import { BarColorPicker } from '../components/BarColorPicker';
 import { RippleButton } from '../components/RippleButton';
 import { useSettings } from '../context/SettingsContext';
 import { eventFields, onlyShownFields } from '../utils/eventCategory';
+import { StaffNeededInput } from '../components/StaffNeededInput';
 
 const TOTAL_HOURS = HOURS_END - HOURS_START;
 // Grid lines across each timeline row: every hour, plus a fainter one at :30.
@@ -810,7 +811,7 @@ function EditModal({ target, orderedStaff, allEvents, onSave, onClose }) {
               </div>
               <div>
                 <label style={fieldLabel}>Staff Needed</label>
-                <input type="number" min={1} max={20} value={form.staffNeeded} onChange={e => setForm(f => ({ ...f, staffNeeded: parseInt(e.target.value) || 1 }))} style={textInput} />
+                <StaffNeededInput value={form.staffNeeded} onChange={n => setForm(f => ({ ...f, staffNeeded: n }))} style={textInput} />
               </div>
               {eventFields(form.category).attendees && (
               <div>

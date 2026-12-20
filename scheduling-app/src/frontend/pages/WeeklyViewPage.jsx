@@ -20,6 +20,7 @@ import { BarColorPicker } from '../components/BarColorPicker';
 import { RippleButton } from '../components/RippleButton';
 import { useSettings } from '../context/SettingsContext';
 import { eventFields, onlyShownFields } from '../utils/eventCategory';
+import { StaffNeededInput } from '../components/StaffNeededInput';
 
 const TOTAL_HOURS = HOURS_END - HOURS_START;
 const NAME_COL    = 140;
@@ -231,7 +232,7 @@ function EditModal({ target, orderedStaff, dayEvents, onSave, onClose }) {
               <div className="flex-1"><label style={fl}>Start</label><TimeSelect value={form.start} onChange={v=>setForm(f=>({...f,start:Math.min(v,f.end-EVENT_MIN_LEN)}))} max={form.end-EVENT_MIN_LEN}/></div>
               <div className="flex-1"><label style={fl}>End</label><TimeSelect value={form.end} onChange={v=>setForm(f=>({...f,end:Math.max(v,f.start+EVENT_MIN_LEN)}))} min={form.start+EVENT_MIN_LEN}/></div>
             </div>
-            <div><label style={fl}>Staff Needed</label><input type="number" min={1} max={20} value={form.staffNeeded} onChange={e=>setForm(f=>({...f,staffNeeded:parseInt(e.target.value)||1}))} style={ti}/></div>
+            <div><label style={fl}>Staff Needed</label><StaffNeededInput value={form.staffNeeded} onChange={n=>setForm(f=>({...f,staffNeeded:n}))} style={ti}/></div>
             {eventFields(form.category).attendees && <div><label style={fl}>Number/Type of Attendees</label><input value={form.attendees} maxLength={200} onChange={e=>setForm(f=>({...f,attendees:e.target.value}))} style={ti}/></div>}
             {eventFields(form.category).details && <div><label style={fl}>Details</label><textarea value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} rows={2} style={{...ti,resize:'none'}}/></div>}
             {/* Only single-date events can repeat weekly. */}

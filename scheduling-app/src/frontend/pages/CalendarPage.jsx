@@ -4,6 +4,7 @@ import { useScheduleContext } from '../context/ScheduleContext';
 import { useAuth } from '../context/AuthContext';
 import { EVENT_TYPES } from '../../data/mockData';
 import { eventFields, onlyShownFields, eventTypeLabel } from '../utils/eventCategory';
+import { StaffNeededInput } from '../components/StaffNeededInput';
 import { getEventsForDate, toDateStr, buildSavedScheduleMap, personForDate, timeSteps, EVENT_MIN_LEN } from '../utils/scheduleUtils';
 import { schedulesApi } from '../utils/api';
 import { ArrowLeftIcon } from '../components/ArrowLeftIcon';
@@ -101,7 +102,7 @@ function EditEventModal({ evt, onSave, onClose }) {
             <div className="flex-1"><label style={lbl}>Start</label><CalTimeSelect value={form.start} onChange={v => setForm(f => ({ ...f, start: Math.min(v, f.end - EVENT_MIN_LEN) }))} max={form.end - EVENT_MIN_LEN}/></div>
             <div className="flex-1"><label style={lbl}>End</label><CalTimeSelect value={form.end} onChange={v => setForm(f => ({ ...f, end: Math.max(v, f.start + EVENT_MIN_LEN) }))} min={form.start + EVENT_MIN_LEN}/></div>
           </div>
-          <div><label style={lbl}>Staff Needed</label><input type="number" min={1} max={20} value={form.staffNeeded} onChange={e => setForm(f => ({ ...f, staffNeeded: parseInt(e.target.value) || 1 }))} style={inp}/></div>
+          <div><label style={lbl}>Staff Needed</label><StaffNeededInput value={form.staffNeeded} onChange={n => setForm(f => ({ ...f, staffNeeded: n }))} style={inp}/></div>
           {shows.attendees && <div><label style={lbl}>Number/Type of Attendees</label><input value={form.attendees} maxLength={200} onChange={e => setForm(f => ({ ...f, attendees: e.target.value }))} style={inp}/></div>}
           {shows.details && <div><label style={lbl}>Details</label><textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} style={{ ...inp, resize: 'none' }}/></div>}
         </div>

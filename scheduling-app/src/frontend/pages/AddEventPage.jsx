@@ -9,6 +9,7 @@ import { DateInput } from '../components/DateInput';
 import { RangeCalendar } from '../components/RangeCalendar';
 import { RippleButton } from '../components/RippleButton';
 import { EventKindPicker } from '../components/EventKindPicker';
+import { StaffNeededInput } from '../components/StaffNeededInput';
 import { EVENT_CATEGORY_LABELS, isEventCategory, eventFields, onlyShownFields } from '../utils/eventCategory';
 
 
@@ -555,13 +556,10 @@ function AddEventForm({ kind }) {
           <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-text)' }}>
             Staff Needed
           </label>
-          <input
-            type="number"
-            min={1}
-            max={8}
+          <StaffNeededInput
             value={form.staffNeeded}
-            onChange={e => set('staffNeeded', Number(e.target.value))}
-            className="no-spinner w-full px-3 py-2 rounded-lg border text-sm outline-none"
+            onChange={n => set('staffNeeded', n)}
+            className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
             style={inputStyle}
           />
         </div>
