@@ -1,13 +1,16 @@
 // Pixel snow background — a full-screen WebGL2 effect.
 //
 // Vendored as given, not written here: treat it as third-party code and prefer
-// replacing it wholesale over editing it in place. The only changes from the
-// original: its 'use client' line is dropped (a Next.js directive that means
-// nothing in this Vite app and makes the build warn), and one lint exception is
-// marked where it writes a ref during render.
+// replacing it wholesale over editing it in place. The changes from the
+// original, each marked where it's made:
+//   - its 'use client' line is dropped (a Next.js directive that means nothing
+//     in this Vite app and makes the build warn);
+//   - one lint exception is marked where it writes a ref during render;
+//   - a 'rain' variant: a set of streak sprites, and drops spawning at full
+//     speed (see spawn).
 //
 // Mounted by components/AppBackdrop.jsx. Needs no libraries — plain WebGL2. On a
-// browser without WebGL2 it renders nothing and the flat --color-bg shows.
+// browser without WebGL2 it renders nothing and the black backdrop shows.
 
 import { useEffect, useRef } from 'react';
 
@@ -63,10 +66,26 @@ const SPRITES = {
       '.o..o..o.',
       'x...x...x'
     ]
+  ],
+  // Added here (not in the original): thin vertical streaks for rain. Same slot
+  // layout as the others — levels 0–4, then alternates for levels 2–4 in slots
+  // 5–7, each alternate exactly as many rows as its level, because the shader
+  // sizes a flake from its level's row count. The atlas is drawn bottom-up, so
+  // line 0 lands at the *bottom* of the drop on screen: that's where the bright
+  // '@' head goes, with the tail fading 'o' → 'x' above it.
+  rain: [
+    ['@'],
+    ['@', 'o', 'x'],
+    ['@', 'o', 'o', 'x', 'x'],
+    ['@', '@', 'o', 'o', 'x', 'x', 'x'],
+    ['@', '@', 'o', 'o', 'o', 'x', 'x', 'x', 'x'],
+    ['@', 'o', 'x', 'x', '.'],
+    ['@', 'o', 'o', 'x', 'x', '.', '.'],
+    ['@', '@', 'o', 'o', 'x', 'x', 'x', '.', '.']
   ]
 };
 
-const VARIANTS = ['square', 'round', 'snowflake'];
+const VARIANTS = ['square', 'round', 'snowflake', 'rain'];
 const CELL = 9;
 const LEVELS = 5;
 const SLOTS = 8;
@@ -494,6 +513,14 @@ export default function PixelSnow({
       flake.rate = 0.6 + rng() * 0.9;
       flake.sparkle = rng() * 100;
       flake.drift = 0.7 + rng() * 0.6;
+      // Added (not in the original): a raindrop starts at its full falling
+      // speed — the same target simulate() steers toward. Otherwise every drop
+      // eases up from snow pace over about a second and crawls across the top
+      // of the screen first. Snow is untouched.
+      if (VARIANTS[s.variant] === 'rain') {
+        const parallax = 1 - s.depth * (1 - (flake.level + 1) / LEVELS) * 0.75;
+        flake.vy = LEVEL_FALL[flake.level] * parallax * s.speed * flake.drift;
+      }
       flake.alt = rng() < 0.5;
       flake.reveal = rng();
       flake.levelSize = s.flakeSize;
