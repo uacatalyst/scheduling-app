@@ -18,7 +18,7 @@ browser ──443──> nginx ──┬──> dist/          (static files)
 ## 0. Before you start
 
 - Push your latest work: **(local)** `git push`. The server pulls from
-  `github.com/mmasenheimer/catalyst-scheduling-app`.
+  `github.com/uacatalyst/scheduling-app`.
 - Have your Atlas connection string to hand (Atlas → Connect → Drivers).
 - Know the instance's public hostname — Exosphere shows it in the instance
   details. Referred to below as `YOUR_HOST`.
@@ -80,7 +80,7 @@ node -v    # expect v20.x
 ```bash
 sudo mkdir -p /srv && sudo chown exouser:exouser /srv
 cd /srv
-git clone https://github.com/mmasenheimer/catalyst-scheduling-app.git catalyst
+git clone https://github.com/uacatalyst/scheduling-app.git catalyst
 cd catalyst/scheduling-app
 ```
 
