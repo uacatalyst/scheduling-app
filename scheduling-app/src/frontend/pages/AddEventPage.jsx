@@ -76,9 +76,8 @@ function AddEventForm({ kind }) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  // Placeholders for alerts that aren't built yet: they tick on and off but
-  // nothing reads them, and they aren't saved with the event.
-  const [alertSchedulingChannel, setAlertSchedulingChannel] = useState(false);
+  // Placeholder for an alert that isn't built yet: it ticks on and off but
+  // nothing reads it, and it isn't saved with the event.
   const [alertStudentWorkers, setAlertStudentWorkers] = useState(false);
 
   function set(field, value) {
@@ -599,25 +598,18 @@ function AddEventForm({ kind }) {
         </div>
         )}
 
-        {/* Alerts — external events only, and visual only for now (see the
+        {/* Alert — external events only, and visual only for now (see the
             state above) */}
         {shows.alerts && (
-        <div className="flex flex-col gap-2">
-          {[
-            ['Alert scheduling channel', alertSchedulingChannel, setAlertSchedulingChannel],
-            ['Alert student workers', alertStudentWorkers, setAlertStudentWorkers],
-          ].map(([label, checked, setChecked]) => (
-            <label key={label} className="flex items-center gap-2 select-none" style={{ cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={e => setChecked(e.target.checked)}
-                style={{ width: 15, height: 15, accentColor: 'var(--color-accent)', cursor: 'pointer' }}
-              />
-              <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>{label}</span>
-            </label>
-          ))}
-        </div>
+        <label className="flex items-center gap-2 select-none" style={{ cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={alertStudentWorkers}
+            onChange={e => setAlertStudentWorkers(e.target.checked)}
+            style={{ width: 15, height: 15, accentColor: 'var(--color-accent)', cursor: 'pointer' }}
+          />
+          <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>Alert student workers</span>
+        </label>
         )}
 
         {error && (
