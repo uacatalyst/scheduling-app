@@ -71,6 +71,9 @@ const perIpLoginLimiter = rateLimit({
 app.use("/api/auth/login", perAccountLoginLimiter, perIpLoginLimiter);
 app.use("/api/auth", require("./routes/auth"));
 
+// Public — an uptime monitor has no login. Reports only whether MongoDB answers.
+app.use("/api/health", require("./routes/health"));
+
 // Everything below requires a valid session. Individual routes add
 // requireManager on top for manager-only actions.
 app.use("/api/staff", requireAuth, require("./routes/staff"));
