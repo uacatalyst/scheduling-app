@@ -115,39 +115,6 @@ const HALF_HOURS = Array.from({ length: TOTAL_HOURS }, (_, i) => HOURS_START + i
 
 // ── Shared sub-components ──────────────────────────────────────────────────────
 
-// Compact per-day events list — same info as the Daily view's Special Events
-// panel (name, time, staff-fill count, delete) minus the assigned-staff chips
-// and the Add Event button, since the weekly grid is already dense.
-function DayEventsList({ events, staff, onDelete }) {
-  if (events.length === 0) return null;
-  return (
-    <div style={{ padding:'6px 10px', borderTop:'1px solid var(--color-border)', display:'flex', flexDirection:'column', gap:4 }}>
-      <div style={{ fontSize:10, fontWeight:600, textTransform:'uppercase', letterSpacing:'0.05em', color:'var(--color-text-dim)' }}>Special Events</div>
-      {events.map(evt => {
-        const assignedCount = staff.filter(s => evt.assignedStaff.includes(s.id)).length;
-        const filled = assignedCount >= evt.staffNeeded;
-        return (
-          <div key={evt.id} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:6, padding:'3px 8px', borderRadius:6, background:'var(--color-bar-event-fill)', border:'1px solid var(--color-bar-event-border)' }}>
-            <div style={{ display:'flex', alignItems:'center', gap:6, minWidth:0, flex:1 }}>
-              <span style={{ fontSize:11, fontWeight:600, color:'var(--color-text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{evt.name}</span>
-              <span style={{ fontSize:9, color:'var(--color-text-dim)', flexShrink:0 }}>{formatTime(evt.start)}–{formatTime(evt.end)}</span>
-            </div>
-            <div style={{ display:'flex', alignItems:'center', gap:5, flexShrink:0 }}>
-              <span style={{ fontSize:9, fontWeight:600, padding:'1px 5px', borderRadius:4, background: filled ? '#1a2a1a' : '#2a1010', color: filled ? '#6ab888' : '#f07070' }}>
-                {assignedCount}/{evt.staffNeeded}
-              </span>
-              <button onClick={() => onDelete(evt)} title="Delete event"
-                style={{ fontSize:10, lineHeight:1, padding:'2px 5px', borderRadius:4, cursor:'pointer', background:'transparent', color:'var(--color-red)', border:'1px solid var(--color-red)', display:'flex', alignItems:'center' }}>
-                <DeleteIcon size={12} />
-              </button>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 function DragChip({ label, isActive, color, borderColor, bg, icon, onDragStart, onDragEnd }) {
   return (
     <div draggable onDragStart={onDragStart} onDragEnd={onDragEnd} title={label}
@@ -473,7 +440,7 @@ const StaffRow = React.memo(function StaffRow({
 
 // ── DayEditor ──────────────────────────────────────────────────────────────────
 
-const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaff, dayEvents, getDaySchedule, saveDaySchedule, assignStaffToEvent, unassignStaffFromEvent, updateEvent, removeEvent, templates, onFinalizedChange, onLoadingChange, onReloadDay, onHoursChange, getAvailability, eventsLoaded }, ref) {
+const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaff, dayEvents, getDaySchedule, saveDaySchedule, assignStaffToEvent, unassignStaffFromEvent, updateEvent, templates, onFinalizedChange, onLoadingChange, onReloadDay, onHoursChange, getAvailability, eventsLoaded }, ref) {
   // NOTE: `availability` is also passed in but deliberately not destructured —
   // nothing in here reads it. It exists so the memo comparator below can detect
   // that a fetch landed; React.memo sees every prop whether destructured or not.
@@ -1025,13 +992,6 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
   function handleNewShiftContextMenu(staffIndex, hour) {
     setEditModal({ type:'shift', staffIndex, isNew:true, ...newShiftAt(hour) });
   }
-  async function handleDeleteEvent(evt) {
-    try {
-      await removeEvent(evt.id);
-    } catch (err) {
-      console.warn('Failed to delete event:', err.message);
-    }
-  }
   function handleEditSave(data) {
     const t = editModal; setEditModal(null);
     if (t.type === 'shift' && t.isNew) {
@@ -1547,8 +1507,6 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       </div>
       {/* end time header + staff rows wrapper */}
 
-      <DayEventsList events={dayEvents} staff={orderedStaff} onDelete={handleDeleteEvent} />
-
       {/* Modals */}
       {contextMenu && <ContextMenu x={contextMenu.x} y={contextMenu.y} onEdit={handleContextMenuEdit} onDelete={handleContextMenuDelete} onClose={()=>setContextMenu(null)}/>}
       {editModal && <EditModal target={editModal} orderedStaff={orderedStaff} dayEvents={dayEvents} onSave={handleEditSave} onClose={()=>setEditModal(null)}/>}
@@ -1587,7 +1545,6 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
          prev.assignStaffToEvent === next.assignStaffToEvent &&
          prev.unassignStaffFromEvent === next.unassignStaffFromEvent &&
          prev.updateEvent === next.updateEvent &&
-         prev.removeEvent === next.removeEvent &&
          prev.onFinalizedChange === next.onFinalizedChange &&
          prev.onLoadingChange === next.onLoadingChange &&
          prev.onReloadDay === next.onReloadDay &&
@@ -1603,7 +1560,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 export default function WeeklyViewPage() {
-  const { events, currentDate, getDaySchedule, staff, saveDaySchedule, assignStaffToEvent, unassignStaffFromEvent, updateEvent, removeEvent, setWeeklyViewLoading, availability, getAvailability, eventsLoaded } = useScheduleContext();
+  const { events, currentDate, getDaySchedule, staff, saveDaySchedule, assignStaffToEvent, unassignStaffFromEvent, updateEvent, setWeeklyViewLoading, availability, getAvailability, eventsLoaded } = useScheduleContext();
   const { templates, addTemplate } = useTemplates();
   const [weekStart,    setWeekStart]    = useState(() => getMondayOf(currentDate));
   const [saveModal,    setSaveModal]    = useState(false);
@@ -1891,7 +1848,6 @@ export default function WeeklyViewPage() {
             assignStaffToEvent={assignStaffToEvent}
             unassignStaffFromEvent={unassignStaffFromEvent}
             updateEvent={updateEvent}
-            removeEvent={removeEvent}
             templates={templates}
             onFinalizedChange={handleFinalizedChange}
             onLoadingChange={handleLoadingChange}
