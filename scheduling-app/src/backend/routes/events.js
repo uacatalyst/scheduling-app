@@ -12,6 +12,8 @@ const {
 } = require("../utils/validate");
 const { notifyEventAssigned, notifyEventUnassigned } = require("../utils/notify");
 const { mirrorNewEvent } = require("../slack/eventsList");
+const { validateAlert } = require("../slack/eventAlertMessage");
+const { sendEventAlert } = require("../slack/eventAlert");
 
 // A repeating event recurs on the weekday of each date in `days`, so listing
 // several dates would silently create a multi-day recurrence — and since staff
@@ -38,7 +40,7 @@ router.get("/", async (req, res) => {
 
 router.post("/", requireManager, async (req, res) => {
   try {
-    const { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, category, days, repeating, repeatFrom, repeatUntil } = req.body;
+    const { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, category, days, repeating, repeatFrom, repeatUntil, alert } = req.body;
     const daysError = validateEventDays(days);
     if (daysError) return res.status(400).json({ error: daysError });
 
@@ -64,13 +66,33 @@ router.post("/", requireManager, async (req, res) => {
       return res.status(400).json({ error: `No staff member with id ${missing.join(", ")}` });
     }
 
+    // "Alert student workers": checked before saving, so a bad message is
+    // refused outright instead of saving an event whose alert never went out.
+    const alertError = validateAlert(alert, { category, assignedStaff, days });
+    if (alertError) return res.status(400).json({ error: alertError });
+
     const event = await createWithNextId(Event, { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, category, days, repeating, repeatFrom, repeatUntil });
 
     // Anyone picked while creating it is being assigned right now, same as if
     // they'd been dragged onto the event afterwards.
     await notifyEventAssigned(event, event.assignedStaff);
 
-    res.status(201).json(event);
+    // The Slack DMs are official notice, so the manager waits for them and is
+    // told who couldn't be reached. Never throws; the event is already saved.
+    if (alert) {
+      let result;
+      try {
+        result = await sendEventAlert(event, alert, req.user.name);
+      } catch (err) {
+        // Not expected — sendEventAlert reports failures rather than throwing —
+        // but the event is saved, so this must not turn into a failed request.
+        console.error(`[slack] alert for "${event.name}" failed: ${err.message}`);
+        result = { sent: [], failed: event.assignedStaff.map(staffId => ({ staffId, name: null, reason: "the app hit an error sending it" })) };
+      }
+      res.status(201).json({ ...event.toJSON(), alert: result });
+    } else {
+      res.status(201).json(event);
+    }
 
     // Into the Slack Events List, after answering: Slack can be slow or down,
     // and neither should hold up or fail saving the event. Never throws.

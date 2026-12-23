@@ -131,10 +131,13 @@ export function useSchedule() {
   const daySchedulesRef = useRef(daySchedules);
   useEffect(() => { daySchedulesRef.current = daySchedules; }, [daySchedules]);
 
+  // Returns the saved event, plus `alert` ({ sent, failed }) when the request
+  // asked for Slack DMs. `alert` is a one-off report for the form, not part of
+  // the event, so it's kept out of the events list.
   const addEvent = useCallback(async (event) => {
-    const created = await eventsApi.create(event);
+    const { alert, ...created } = await eventsApi.create(event);
     setEvents(prev => [...prev, created]);
-    return created;
+    return alert ? { ...created, alert } : created;
   }, []);
 
   // updateEvent fires on every mousemove while resizing an event bar, so the
