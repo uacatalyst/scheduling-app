@@ -68,7 +68,7 @@ router.post("/", requireManager, async (req, res) => {
 
     // "Alert student workers": checked before saving, so a bad message is
     // refused outright instead of saving an event whose alert never went out.
-    const alertError = validateAlert(alert, { category, assignedStaff, days });
+    const alertError = validateAlert(alert, { category });
     if (alertError) return res.status(400).json({ error: alertError });
 
     const event = await createWithNextId(Event, { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, category, days, repeating, repeatFrom, repeatUntil });
@@ -82,7 +82,7 @@ router.post("/", requireManager, async (req, res) => {
     if (alert) {
       let result;
       try {
-        result = await sendEventAlert(event, alert, req.user.name);
+        result = await sendEventAlert(event, alert);
       } catch (err) {
         // Not expected — sendEventAlert reports failures rather than throwing —
         // but the event is saved, so this must not turn into a failed request.

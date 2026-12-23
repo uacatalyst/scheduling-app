@@ -1,8 +1,8 @@
 "use strict";
 
 // Sends the "Alert student workers" DMs for a new external event, one per
-// assigned worker, from the CATalyst bot. The text is built in
-// eventAlertMessage.js.
+// assigned worker, from the CATalyst bot. Everyone gets the same text: the one
+// the manager saw (and maybe edited) on the Add Event form.
 //
 // The route waits for this before answering, because these DMs count as official
 // notice of a shift: the manager needs to see, there and then, anyone who
@@ -14,7 +14,7 @@
 
 const { webApi } = require("@slack/bolt");
 const Staff = require("../models/Staff");
-const { buildMessage, datesFor } = require("./eventAlertMessage");
+const { toSlackText } = require("./eventAlertMessage");
 
 function isEnabled() {
   if (String(process.env.SLACK_ENABLED).toLowerCase() === "false") return false;
@@ -82,10 +82,9 @@ async function mapLimited(items, limit, work) {
  * DMs every assigned worker on `event`.
  *
  * Returns { sent: [{ staffId, name }], failed: [{ staffId, name, reason }] }.
- * `alert` is the request's already-validated { message, datesByStaff? }, and
- * `managerName` fills {manager}.
+ * `alert` is the request's already-validated { message }.
  */
-async function sendEventAlert(event, alert, managerName) {
+async function sendEventAlert(event, alert) {
   const ids = [...new Set(event.assignedStaff ?? [])];
   const sent = [];
   const failed = [];
@@ -105,6 +104,7 @@ async function sendEventAlert(event, alert, managerName) {
     return { sent, failed };
   }
 
+  const text = toSlackText(alert.message);
   const outcomes = await mapLimited(ids, CONCURRENCY, async staffId => {
     const person = byId.get(staffId);
     const name = person?.name ?? null;
@@ -112,11 +112,6 @@ async function sendEventAlert(event, alert, managerName) {
     if (!person.slackUserId) return { staffId, name, reason: "not linked to Slack" };
 
     try {
-      const text = buildMessage(alert.message, {
-        managerName,
-        event,
-        dates: datesFor(alert, event, staffId),
-      });
       // A user ID as the channel opens (or reuses) the bot's DM with them.
       await slack().chat.postMessage({ channel: person.slackUserId, text });
       return { staffId, name };

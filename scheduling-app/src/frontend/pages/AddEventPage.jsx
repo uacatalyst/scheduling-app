@@ -12,7 +12,8 @@ import { EventKindPicker } from '../components/EventKindPicker';
 import { StaffNeededInput } from '../components/StaffNeededInput';
 import { EVENT_CATEGORY_LABELS, isEventCategory, eventFields, onlyShownFields } from '../utils/eventCategory';
 import { useAuth } from '../context/AuthContext';
-import { DEFAULT_ALERT_TEMPLATE, ALERT_PLACEHOLDERS, MAX_ALERT_LENGTH, alertTemplateError, previewAlert } from '../utils/eventAlert';
+import { MAX_ALERT_LENGTH, defaultAlertMessage } from '../utils/eventAlert';
+import { LoaderCircleIcon } from '../components/LoaderCircleIcon';
 
 
 function formatDateLabel(dateStr) {
@@ -83,8 +84,9 @@ function AddEventForm({ kind }) {
   // the event is saved. They count as official notice of the shift, so the
   // manager waits for them and is shown anyone who couldn't be reached.
   const [alertStudentWorkers, setAlertStudentWorkers] = useState(false);
-  const [alertMessage, setAlertMessage] = useState(DEFAULT_ALERT_TEMPLATE);
-  const alertBoxRef = useRef(null);
+  // null until the manager types in the box: until then it follows the form,
+  // filled in from the event's name, dates and time.
+  const [editedAlert, setEditedAlert] = useState(null);
   // The server's { sent, failed } once the event is saved with an alert.
   const [alertResult, setAlertResult] = useState(null);
 
@@ -201,38 +203,16 @@ function AddEventForm({ kind }) {
   const sortedStaff = [...staff].sort((a, b) => availTier(b) - availTier(a));
 
   // ── Alert ──
-  // Who's picked for at least one date, and which dates each was picked for —
-  // a worker is only told about their own dates.
-  const datesByStaff = {};
-  for (const d of form.days) {
-    for (const id of form.assignedByDate[d] ?? []) (datesByStaff[id] ??= []).push(d);
-  }
-  const alertIds = Object.keys(datesByStaff).map(Number);
+  // Everyone picked for at least one date. They all get the same message.
+  const alertIds = [...new Set(form.days.flatMap(d => form.assignedByDate[d] ?? []))];
   const canAlert = alertIds.length > 0;
   const alertOn = shows.alerts && alertStudentWorkers && canAlert;
   const staffById = new Map(staff.map(s => [s.id, s]));
   const unlinked = alertIds.map(id => staffById.get(id)).filter(s => s && !s.slackUserId);
-  const previewFor = staffById.get(alertIds[0]);
-  const preview = previewFor && previewAlert(alertMessage, {
-    managerName: user?.name,
-    event: { name: form.name || 'Event name', start: form.start, end: form.end },
-    dates: datesByStaff[previewFor.id],
+  const filledAlert = defaultAlertMessage({
+    managerName: user?.name, name: form.name, start: form.start, end: form.end, dates: form.days,
   });
-  const alertProblem = alertOn ? alertTemplateError(alertMessage) : null;
-
-  // Puts {word} at the cursor in the message box, and the cursor after it.
-  function insertPlaceholder(word) {
-    const box = alertBoxRef.current;
-    const token = `{${word}}`;
-    const at = box ? box.selectionStart : alertMessage.length;
-    const to = box ? box.selectionEnd : alertMessage.length;
-    setAlertMessage(alertMessage.slice(0, at) + token + alertMessage.slice(to));
-    requestAnimationFrame(() => {
-      if (!box) return;
-      box.focus();
-      box.setSelectionRange(at + token.length, at + token.length);
-    });
-  }
+  const alertMessage = editedAlert ?? filledAlert;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -249,8 +229,8 @@ function AddEventForm({ kind }) {
       setError('End time must be after start time');
       return;
     }
-    if (alertProblem) {
-      setError(alertProblem);
+    if (alertOn && !alertMessage.trim()) {
+      setError("The alert message can't be empty");
       return;
     }
     const assignedStaff = [...new Set(Object.values(form.assignedByDate).flat())];
@@ -259,7 +239,7 @@ function AddEventForm({ kind }) {
     try {
       created = await addEvent({
         ...onlyShownFields({ ...form, assignedStaff, category: kind }, kind),
-        ...(alertOn ? { alert: { message: alertMessage, datesByStaff } } : {}),
+        ...(alertOn ? { alert: { message: alertMessage } } : {}),
       });
     } catch (err) {
       setError(err.message || 'Failed to save event');
@@ -702,43 +682,24 @@ function AddEventForm({ kind }) {
           {alertOn && (
           <div className="flex flex-col gap-2 pl-6">
             <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-              Sent as a Slack message from the CATalyst app to {alertIds.length} worker{alertIds.length === 1 ? '' : 's'}, each with their own dates.
+              Sent as a Slack message from the CATalyst app to {alertIds.length} worker{alertIds.length === 1 ? '' : 's'}.
+              {editedAlert === null ? ' Fills in from the form until you edit it.' : ''}
             </p>
             <textarea
-              ref={alertBoxRef}
               value={alertMessage}
-              onChange={e => setAlertMessage(e.target.value)}
+              onChange={e => setEditedAlert(e.target.value)}
               rows={3}
               maxLength={MAX_ALERT_LENGTH}
               aria-label="Alert message"
               className="w-full px-3 py-2 rounded-lg border text-sm outline-none resize-none"
               style={inputStyle}
             />
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs" style={{ color: 'var(--color-muted)' }}>Insert:</span>
-              {ALERT_PLACEHOLDERS.map(word => (
-                <button key={word} type="button" onClick={() => insertPlaceholder(word)}
-                  className="text-xs px-2 py-0.5 rounded border cursor-pointer"
-                  style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-dim)', background: 'transparent' }}>
-                  {`{${word}}`}
-                </button>
-              ))}
-              {alertMessage !== DEFAULT_ALERT_TEMPLATE && (
-                <button type="button" onClick={() => setAlertMessage(DEFAULT_ALERT_TEMPLATE)}
-                  className="text-xs px-2 py-0.5 cursor-pointer ml-auto"
-                  style={{ color: 'var(--color-text-dim)', background: 'transparent', border: 'none', textDecoration: 'underline' }}>
-                  Reset to default
-                </button>
-              )}
-            </div>
-
-            {alertProblem ? (
-              <p className="text-xs" style={{ color: '#f87171' }}>{alertProblem}</p>
-            ) : preview && (
-              <div className="rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border)' }}>
-                <p className="text-xs mb-1" style={{ color: 'var(--color-muted)' }}>Preview — what {previewFor.name} will get</p>
-                <p className="text-sm whitespace-pre-wrap" style={{ color: 'var(--color-text)' }}>{preview}</p>
-              </div>
+            {editedAlert !== null && (
+              <button type="button" onClick={() => setEditedAlert(null)}
+                className="text-xs self-start cursor-pointer"
+                style={{ color: 'var(--color-text-dim)', background: 'transparent', border: 'none', padding: 0, textDecoration: 'underline' }}>
+                Reset to match the form
+              </button>
             )}
 
             {unlinked.length > 0 && (
@@ -772,7 +733,12 @@ function AddEventForm({ kind }) {
             className="flex-1 py-2 rounded-lg text-sm font-semibold"
             style={{ opacity: saving ? 0.6 : 1 }}
           >
-            {saving ? (alertOn ? 'Adding & sending…' : 'Adding…') : 'Add Event'}
+            {saving ? (
+              <span className="inline-flex items-center justify-center gap-2">
+                <LoaderCircleIcon size={14} />
+                {alertOn ? 'Adding & sending…' : 'Adding…'}
+              </span>
+            ) : 'Add Event'}
           </RippleButton>
         </div>
       </form>
