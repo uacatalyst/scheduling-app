@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+
+# Logs / deps
+*.log
+node_modules/
+
+# AI Agent Files
+AGENTS.md
+STATUS.md 
+docs/ARCHITECTURE.md 
