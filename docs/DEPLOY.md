@@ -365,6 +365,6 @@ read at runtime. Editing `.env.production` on a server that already has a
 Moving to an httpOnly cookie is the next hardening step; it wasn't worth
 blocking the deployment on.
 
-**There are no backups configured.** Atlas's free tier has no automated backup —
-worth checking what your cluster tier actually provides before this holds a
-semester of real scheduling.
+**Backups run nightly on the server**, since Atlas's free tier has none. Where
+they are, how to restore one, and what to do if something breaks:
+[RECOVERY.md](RECOVERY.md).

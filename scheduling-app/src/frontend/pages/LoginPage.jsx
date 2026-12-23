@@ -124,37 +124,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Dev seed credentials — these come from seed.js, not from any bypass
-            in the auth code.
-
-            Shown automatically in local development, and on a deployment only
-            when VITE_SHOW_DEMO_CREDENTIALS is explicitly set at build time.
-            That flag exists for the managers' sandbox, where the whole point is
-            that anyone can sign in and poke around against throwaway data.
-
-            It has to be opt-in rather than opt-out: printing working
-            credentials on a login page hands the studio's schedule to anyone
-            who finds the URL, so the real deployment must not be able to grow
-            this block by accident. Leave the variable unset there and Vite
-            drops the entire block from the bundle. */}
-        {(import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === 'true') && (
-          <div
-            className="mt-6 p-3 rounded-lg text-xs leading-relaxed"
-            style={{ background: 'var(--color-bg)', color: 'var(--color-text-dim)' }}
-          >
-            <div className="font-semibold mb-1" style={{ color: 'var(--color-text)' }}>Dev accounts</div>
-            <div>
-              Manager: <strong style={{ color: 'var(--color-text)' }}>manager</strong>
-              {' / '}<strong style={{ color: 'var(--color-text)' }}>catalyst123</strong>
-            </div>
-            <div className="mt-0.5">
-              Staff: <strong style={{ color: 'var(--color-text)' }}>firstname.l</strong>
-              {' / '}<strong style={{ color: 'var(--color-text)' }}>staff123</strong>
-            </div>
-            <div className="mt-0.5 opacity-80">e.g. alex.c, michael.m</div>
-          </div>
-        )}
-
         <div className="mt-5 text-center text-xs">
           <Link
             to="/forgot-password"
