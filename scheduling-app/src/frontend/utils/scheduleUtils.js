@@ -395,6 +395,11 @@ export function startsWhereAnotherEnds(bars, bar) {
   return (bars ?? []).some(other => other !== bar && Math.abs(other.end - bar.start) < 1e-6);
 }
 
+/** Whether `bar` ends exactly where another bar in `bars` starts. */
+export function endsWhereAnotherStarts(bars, bar) {
+  return (bars ?? []).some(other => other !== bar && Math.abs(other.start - bar.end) < 1e-6);
+}
+
 /** Apply mergeAdjacentShifts to everyone's shifts and desk shifts on a day. */
 export function mergeStaffShifts(staffList) {
   let changed = false;

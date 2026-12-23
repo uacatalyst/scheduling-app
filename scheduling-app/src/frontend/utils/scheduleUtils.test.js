@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { HOURS_END } from '../../data/mockData';
 import {
   startsWhereAnotherEnds,
+  endsWhereAnotherStarts,
   shiftsOf,
   deskShiftsOf,
   eventOccursOn,
@@ -687,5 +688,23 @@ describe('startsWhereAnotherEnds', () => {
   it('tolerates fractional-hour rounding', () => {
     const x = { start: 9, end: 0.1 * 3 + 10 }, y = { start: 10.3, end: 11 };
     expect(startsWhereAnotherEnds([x, y], y)).toBe(true);
+  });
+});
+
+describe('endsWhereAnotherStarts', () => {
+  const a = { start: 9, end: 12 };
+  const b = { start: 12, end: 14.5 };
+  const c = { start: 15, end: 17 };
+
+  it('is true only for the earlier of two back-to-back bars', () => {
+    expect(endsWhereAnotherStarts([a, b, c], a)).toBe(true);
+    expect(endsWhereAnotherStarts([a, b, c], b)).toBe(false);
+    expect(endsWhereAnotherStarts([a, b, c], c)).toBe(false);
+  });
+
+  it('marks a bar touching on both sides at both ends', () => {
+    const d = { start: 14.5, end: 16 };
+    expect(startsWhereAnotherEnds([a, b, d], b)).toBe(true);
+    expect(endsWhereAnotherStarts([a, b, d], b)).toBe(true);
   });
 });
