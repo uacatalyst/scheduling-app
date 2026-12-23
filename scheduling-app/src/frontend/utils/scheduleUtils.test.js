@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { HOURS_END } from '../../data/mockData';
 import {
+  startsWhereAnotherEnds,
   shiftsOf,
   deskShiftsOf,
   eventOccursOn,
@@ -664,5 +665,27 @@ describe('15-minute grid', () => {
     ];
     const lines = buildAlerts(staff, [], 1).map(a => a.text);
     expect(lines.some(t => /desk/i.test(t) && t.includes('12:15 PM–12:30 PM'))).toBe(true);
+  });
+});
+
+describe('startsWhereAnotherEnds', () => {
+  const a = { start: 9, end: 12 };
+  const b = { start: 12, end: 14.5 };
+  const c = { start: 15, end: 17 };
+
+  it('is true only for the later of two back-to-back bars', () => {
+    expect(startsWhereAnotherEnds([a, b, c], b)).toBe(true);
+    expect(startsWhereAnotherEnds([a, b, c], a)).toBe(false);
+  });
+
+  it('is false with a gap, and for a bar on its own', () => {
+    expect(startsWhereAnotherEnds([a, b, c], c)).toBe(false);
+    expect(startsWhereAnotherEnds([a], a)).toBe(false);
+    expect(startsWhereAnotherEnds(undefined, a)).toBe(false);
+  });
+
+  it('tolerates fractional-hour rounding', () => {
+    const x = { start: 9, end: 0.1 * 3 + 10 }, y = { start: 10.3, end: 11 };
+    expect(startsWhereAnotherEnds([x, y], y)).toBe(true);
   });
 });

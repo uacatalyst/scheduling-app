@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, useImperativeHandle } from 'react';
+import { BarDivider } from '../components/BarDivider';
 import { useScheduleContext } from '../context/ScheduleContext';
 import { useTemplates } from '../context/TemplatesContext';
 import { useDragAutoScroll } from '../hooks/useDragAutoScroll';
@@ -346,7 +347,7 @@ const StaffRow = React.memo(function StaffRow({
         )}
 
         {/* Shift bars */}
-        {person.shifts.map((sh,shIdx) => {
+        {person.shifts.map((sh,shIdx,list) => {
           const isAct=activeBar?.type==='shift'&&activeBar?.staffIndex===rowIndex&&activeBar?.shiftIndex===shIdx;
           const isDrg=draggingBarInfo?.type==='shift'&&draggingBarInfo?.staffIndex===rowIndex&&draggingBarInfo?.shiftIndex===shIdx;
           return (
@@ -357,12 +358,13 @@ const StaffRow = React.memo(function StaffRow({
               onContextMenu={e=>{e.preventDefault();!finalized&&h.handleBarContextMenu(e,{type:'shift',staffIndex:rowIndex,shiftIndex:shIdx});}}>
               {!finalized&&<div style={{position:'absolute',left:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.18)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleBarMouseDown(e,rowIndex,shIdx,'left');}}/>}
               {!finalized&&<div style={{position:'absolute',right:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.18)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleBarMouseDown(e,rowIndex,shIdx,'right');}}/>}
+              <BarDivider bars={list} bar={sh} />
             </div>
           );
         })}
 
         {/* Desk bars */}
-        {person.deskShifts.map((dk,di) => {
+        {person.deskShifts.map((dk,di,list) => {
           const isAct=activeBar?.type==='desk'&&activeBar?.staffIndex===rowIndex&&activeBar?.deskIndex===di;
           const isDrg=draggingBarInfo?.type==='desk'&&draggingBarInfo?.staffIndex===rowIndex&&draggingBarInfo?.deskIndex===di;
           return (
@@ -374,13 +376,14 @@ const StaffRow = React.memo(function StaffRow({
               {!finalized&&<div style={{position:'absolute',left:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.15)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleDeskBarMouseDown(e,rowIndex,di,'left');}}/>}
               <span style={{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',fontSize:9,color:'white',fontWeight:600,whiteSpace:'nowrap',overflow:'hidden',paddingLeft:10,paddingRight:10,pointerEvents:'none'}}>Desk</span>
               {!finalized&&<div style={{position:'absolute',right:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.15)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleDeskBarMouseDown(e,rowIndex,di,'right');}}/>}
+              <BarDivider bars={list} bar={dk} />
             </div>
           );
         })}
 
         {/* VR bars — same behaviour as desk, different post. Higher z-index so
             that on the overlap the alerts flag, this stays clickable. */}
-        {vrEnabled && person.vrShifts.map((v,vi) => {
+        {vrEnabled && person.vrShifts.map((v,vi,list) => {
           const isAct=activeBar?.type==='vr'&&activeBar?.staffIndex===rowIndex&&activeBar?.vrIndex===vi;
           const isDrg=draggingBarInfo?.type==='vr'&&draggingBarInfo?.staffIndex===rowIndex&&draggingBarInfo?.vrIndex===vi;
           return (
@@ -392,6 +395,7 @@ const StaffRow = React.memo(function StaffRow({
               {!finalized&&<div style={{position:'absolute',left:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.15)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleVrBarMouseDown(e,rowIndex,vi,'left');}}/>}
               <span style={{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',fontSize:9,color:'white',fontWeight:600,whiteSpace:'nowrap',overflow:'hidden',paddingLeft:10,paddingRight:10,pointerEvents:'none'}}>VR</span>
               {!finalized&&<div style={{position:'absolute',right:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.15)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleVrBarMouseDown(e,rowIndex,vi,'right');}}/>}
+              <BarDivider bars={list} bar={v} />
             </div>
           );
         })}
@@ -400,7 +404,7 @@ const StaffRow = React.memo(function StaffRow({
             unlike desk and VR nothing requires one and any number of people can
             be in one at once. Placement still avoids the other in-shift bars
             because they all share this vertical band. */}
-        {(person.oneOnOnes ?? []).map((ooo,oi) => {
+        {(person.oneOnOnes ?? []).map((ooo,oi,list) => {
           const isAct=activeBar?.type==='oneOnOne'&&activeBar?.staffIndex===rowIndex&&activeBar?.oneOnOneIndex===oi;
           const isDrg=draggingBarInfo?.type==='oneOnOne'&&draggingBarInfo?.staffIndex===rowIndex&&draggingBarInfo?.oneOnOneIndex===oi;
           return (
@@ -412,12 +416,13 @@ const StaffRow = React.memo(function StaffRow({
               {!finalized&&<div style={{position:'absolute',left:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.15)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleOneOnOneBarMouseDown(e,rowIndex,oi,'left');}}/>}
               <span style={{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',fontSize:9,color:'var(--color-bar-text)',fontWeight:600,whiteSpace:'nowrap',overflow:'hidden',paddingLeft:10,paddingRight:10,pointerEvents:'none'}}>{oneOnOneLabel(ooo,{short:true})}</span>
               {!finalized&&<div style={{position:'absolute',right:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.15)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleOneOnOneBarMouseDown(e,rowIndex,oi,'right');}}/>}
+              <BarDivider bars={list} bar={ooo} />
             </div>
           );
         })}
 
         {/* Event bars */}
-        {dayEvents.filter(ev=>ev.assignedStaff.includes(person.id)).map(evt => {
+        {dayEvents.filter(ev=>ev.assignedStaff.includes(person.id)).map((evt,_i,list) => {
           const isAct=activeBar?.type==='event'&&activeBar?.eventId===evt.id;
           const isDrg=draggingBarInfo?.type==='event'&&draggingBarInfo?.eventId===evt.id;
           return (
@@ -430,6 +435,7 @@ const StaffRow = React.memo(function StaffRow({
               {!finalized&&<div style={{position:'absolute',left:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.15)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleEventBarMouseDown(e,evt.id,'left');}}/>}
               <span style={{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,fontWeight:600,color:'var(--color-bar-text)',paddingLeft:10,paddingRight:10,whiteSpace:'nowrap',overflow:'hidden',pointerEvents:'none'}}>{evt.name}</span>
               {!finalized&&<div style={{position:'absolute',right:0,top:0,width:7,height:'100%',cursor:'ew-resize',background:'rgba(255,255,255,0.15)',zIndex:2}} onMouseDown={e=>{e.stopPropagation();e.preventDefault();h.handleEventBarMouseDown(e,evt.id,'right');}}/>}
+              <BarDivider bars={list} bar={evt} />
             </div>
           );
         })}

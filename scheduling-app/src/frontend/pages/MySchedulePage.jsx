@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useScheduleContext } from '../context/ScheduleContext';
 import { StaffFace } from '../components/StaffFace';
+import { BarDivider } from '../components/BarDivider';
 import { HOURS_START, HOURS_END } from '../../data/mockData';
 import {
   formatTime,
@@ -209,14 +210,16 @@ function MyScheduleGrid({ me, weekDays, events, personFor }) {
                 {scheduled ? (
                   <>
                     {/* One bar per shift — a day can have more than one. */}
-                    {shifts.map(sh => (
+                    {shifts.map((sh, _i, list) => (
                       <div
                         key={sh.id ?? `${sh.start}-${sh.end}`}
                         className="absolute top-3 bottom-3 rounded select-none"
                         style={{ ...posStyle(sh.start, sh.end), background: 'var(--color-green)', opacity: 0.65 }}
-                      />
+                      >
+                        <BarDivider bars={list} bar={sh} />
+                      </div>
                     ))}
-                    {deskShifts.map(dk => (
+                    {deskShifts.map((dk, _i, list) => (
                       <div
                         key={dk.id ?? `${dk.start}-${dk.end}`}
                         className="absolute top-3 bottom-3 rounded select-none"
@@ -228,9 +231,10 @@ function MyScheduleGrid({ me, weekDays, events, personFor }) {
                         >
                           Desk
                         </span>
+                        <BarDivider bars={list} bar={dk} />
                       </div>
                     ))}
-                    {vrEnabled && vrShifts.map(v => (
+                    {vrEnabled && vrShifts.map((v, _i, list) => (
                       <div
                         key={v.id ?? `${v.start}-${v.end}`}
                         className="absolute top-3 bottom-3 rounded select-none"
@@ -242,9 +246,10 @@ function MyScheduleGrid({ me, weekDays, events, personFor }) {
                         >
                           VR
                         </span>
+                        <BarDivider bars={list} bar={v} />
                       </div>
                     ))}
-                    {oneOnOnes.map(ooo => (
+                    {oneOnOnes.map((ooo, _i, list) => (
                       <div
                         key={ooo.id ?? `${ooo.start}-${ooo.end}`}
                         className="absolute top-3 bottom-3 rounded select-none"
@@ -257,9 +262,10 @@ function MyScheduleGrid({ me, weekDays, events, personFor }) {
                         >
                           {oneOnOneLabel(ooo, { short: true })}
                         </span>
+                        <BarDivider bars={list} bar={ooo} />
                       </div>
                     ))}
-                    {dayEvents.map(evt => {
+                    {dayEvents.map((evt, _i, list) => {
                       return (
                         <div
                           key={evt.id}
@@ -278,6 +284,7 @@ function MyScheduleGrid({ me, weekDays, events, personFor }) {
                           >
                             {evt.name}
                           </span>
+                          <BarDivider bars={list} bar={evt} />
                         </div>
                       );
                     })}

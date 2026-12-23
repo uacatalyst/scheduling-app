@@ -386,6 +386,15 @@ export function mergeAdjacentShifts(shifts) {
   return merged.length === list.length ? shifts : merged;
 }
 
+/**
+ * Whether `bar` starts exactly where another bar in `bars` ends — two bars of
+ * the same kind back to back, which draw as one long bar unless something marks
+ * the join. Compared with a tolerance because times are fractional hours.
+ */
+export function startsWhereAnotherEnds(bars, bar) {
+  return (bars ?? []).some(other => other !== bar && Math.abs(other.end - bar.start) < 1e-6);
+}
+
 /** Apply mergeAdjacentShifts to everyone's shifts and desk shifts on a day. */
 export function mergeStaffShifts(staffList) {
   let changed = false;

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, memo } from 'react';
+import { BarDivider } from '../components/BarDivider';
 import { useScheduleContext } from '../context/ScheduleContext';
 import { buildAlerts, formatTime, mergeStaffOverrides, removeShiftAndSweep, sweepDutiesAfterResize, clearDaySchedule, withRangeStart, newShiftAt, hourAtPointer, editStampOf, describeEditStamp, formatEditTime, getEventsForDate, toDateStr, stretchShiftsToCoverEvents, mergeStaffShifts, deskBoundsFor, vrBoundsFor, dutyBoundsFor, oneOnOneLabel, snapStep, STEP, MIN_BAR_LEN, timeSteps, EVENT_MIN_LEN } from '../utils/scheduleUtils';
 import { HOURS_START, HOURS_END, EVENT_TYPES } from '../../data/mockData';
@@ -381,7 +382,7 @@ function ScheduleGrid({
               )}
 
               {/* Shift bars */}
-              {person.shifts.map((shift, si) => {
+              {person.shifts.map((shift, si, list) => {
                 const isBarActive     = activeBar?.type === 'shift' && activeBar?.staffIndex === i && activeBar?.shiftIndex === si;
                 const isShiftDragging = draggingBarInfo?.type === 'shift' && draggingBarInfo?.staffIndex === i && draggingBarInfo?.shiftIndex === si;
                 return (
@@ -415,12 +416,13 @@ function ScheduleGrid({
                         onMouseDown={e => { e.stopPropagation(); e.preventDefault(); onBarMouseDown(e, i, si, 'right'); }}
                       />
                     )}
+                    <BarDivider bars={list} bar={shift} />
                   </div>
                 );
               })}
 
               {/* Desk bars */}
-              {person.deskShifts.map((desk, di) => {
+              {person.deskShifts.map((desk, di, list) => {
                 const isDeskActive    = activeBar?.type === 'desk' && activeBar?.staffIndex === i && activeBar?.deskIndex === di;
                 const isDeskDragging  = draggingBarInfo?.type === 'desk' && draggingBarInfo?.staffIndex === i && draggingBarInfo?.deskIndex === di;
                 return (
@@ -458,6 +460,7 @@ function ScheduleGrid({
                         onMouseDown={e => { e.stopPropagation(); e.preventDefault(); onDeskBarMouseDown(e, i, di, 'right'); }}
                       />
                     )}
+                    <BarDivider bars={list} bar={desk} />
                   </div>
                 );
               })}
@@ -466,7 +469,7 @@ function ScheduleGrid({
                   Sits in the same vertical band because a person can't hold both
                   at once; on the rare overlap the alert flags, the higher
                   z-index keeps this one clickable rather than buried. */}
-              {vrEnabled && person.vrShifts.map((vr, vi) => {
+              {vrEnabled && person.vrShifts.map((vr, vi, list) => {
                 const isVrActive   = activeBar?.type === 'vr' && activeBar?.staffIndex === i && activeBar?.vrIndex === vi;
                 const isVrDragging = draggingBarInfo?.type === 'vr' && draggingBarInfo?.staffIndex === i && draggingBarInfo?.vrIndex === vi;
                 return (
@@ -504,6 +507,7 @@ function ScheduleGrid({
                         onMouseDown={e => { e.stopPropagation(); e.preventDefault(); onVrBarMouseDown(e, i, vi, 'right'); }}
                       />
                     )}
+                    <BarDivider bars={list} bar={vr} />
                   </div>
                 );
               })}
@@ -512,7 +516,7 @@ function ScheduleGrid({
                   so unlike desk and VR nothing requires one and any number of
                   people can be in one at once. Placement still avoids the other
                   in-shift bars because they all share this vertical band. */}
-              {(person.oneOnOnes ?? []).map((ooo, oi) => {
+              {(person.oneOnOnes ?? []).map((ooo, oi, list) => {
                 const isOooActive   = activeBar?.type === 'oneOnOne' && activeBar?.staffIndex === i && activeBar?.oneOnOneIndex === oi;
                 const isOooDragging = draggingBarInfo?.type === 'oneOnOne' && draggingBarInfo?.staffIndex === i && draggingBarInfo?.oneOnOneIndex === oi;
                 return (
@@ -551,12 +555,13 @@ function ScheduleGrid({
                         onMouseDown={e => { e.stopPropagation(); e.preventDefault(); onOneOnOneBarMouseDown(e, i, oi, 'right'); }}
                       />
                     )}
+                    <BarDivider bars={list} bar={ooo} />
                   </div>
                 );
               })}
 
               {/* Event bars — HTML5 draggable for move/trash, mouse events for resize */}
-              {events.filter(e => e.assignedStaff.includes(person.id)).map(evt => {
+              {events.filter(e => e.assignedStaff.includes(person.id)).map((evt, _i, list) => {
                 const isEvtActive   = activeBar?.type === 'event' && activeBar?.eventId === evt.id;
                 const isEvtDragging = draggingBarInfo?.type === 'event' && draggingBarInfo?.eventId === evt.id;
                 return (
@@ -595,6 +600,7 @@ function ScheduleGrid({
                         onMouseDown={e => { e.stopPropagation(); e.preventDefault(); onEventBarMouseDown(e, evt.id, 'right'); }}
                       />
                     )}
+                    <BarDivider bars={list} bar={evt} />
                   </div>
                 );
               })}

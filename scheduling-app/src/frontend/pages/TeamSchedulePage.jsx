@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useScheduleContext } from '../context/ScheduleContext';
 import { useAuth } from '../context/AuthContext';
 import { formatTime, getStaffForDate, mergeStaffOverrides, toDateStr, getEventsForDate, oneOnOneLabel } from '../utils/scheduleUtils';
+import { BarDivider } from '../components/BarDivider';
 import { useSettings } from '../context/SettingsContext';
 import { StaffFace } from '../components/StaffFace';
 import { HOURS_START, HOURS_END } from '../../data/mockData';
@@ -101,46 +102,52 @@ function ReadOnlyDayBox({ date, staff, events, currentStaffId }) {
             <div style={{ flex:1, position:'relative', height:ROW_H }}>
               {hours.map(h => h>HOURS_START && <div key={h} style={{position:'absolute',top:0,bottom:0,left:pct(h),width:1,background:'var(--color-border)',opacity:0.4,pointerEvents:'none'}}/>)}
 
-              {(person.shifts??[]).map(sh => (
+              {(person.shifts??[]).map((sh,_i,list) => (
                 <div key={sh.id}
                   style={{position:'absolute',height:24,borderRadius:4,top:'50%',transform:'translateY(-50%)',...posStyle(sh.start,sh.end),background:'var(--color-green)',opacity:0.6}}
                   title={`${person.name}: ${formatTime(sh.start)} – ${formatTime(sh.end)}`}
-                />
+                >
+                  <BarDivider bars={list} bar={sh} />
+                </div>
               ))}
 
-              {(person.deskShifts??[]).map(dk => (
+              {(person.deskShifts??[]).map((dk,_i,list) => (
                 <div key={dk.id}
                   style={{position:'absolute',height:24,borderRadius:4,top:'50%',transform:'translateY(-50%)',...posStyle(dk.start,dk.end),background:'var(--color-bar-desk)',opacity:0.75,display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden'}}
                   title={`${person.name}: Desk ${formatTime(dk.start)} – ${formatTime(dk.end)}`}
                 >
                   <span style={{fontSize:9,color:'var(--color-bar-text)',fontWeight:600,whiteSpace:'nowrap',pointerEvents:'none'}}>Desk</span>
+                  <BarDivider bars={list} bar={dk} />
                 </div>
               ))}
 
-              {vrEnabled && (person.vrShifts??[]).map(v => (
+              {vrEnabled && (person.vrShifts??[]).map((v,_i,list) => (
                 <div key={v.id}
                   style={{position:'absolute',height:24,borderRadius:4,top:'50%',transform:'translateY(-50%)',...posStyle(v.start,v.end),background:'var(--color-bar-vr)',opacity:0.75,display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',zIndex:3}}
                   title={`${person.name}: VR ${formatTime(v.start)} – ${formatTime(v.end)}`}
                 >
                   <span style={{fontSize:9,color:'var(--color-bar-text)',fontWeight:600,whiteSpace:'nowrap',pointerEvents:'none'}}>VR</span>
+                  <BarDivider bars={list} bar={v} />
                 </div>
               ))}
 
-              {(person.oneOnOnes??[]).map(ooo => (
+              {(person.oneOnOnes??[]).map((ooo,_i,list) => (
                 <div key={ooo.id}
                   style={{position:'absolute',height:24,borderRadius:4,top:'50%',transform:'translateY(-50%)',...posStyle(ooo.start,ooo.end),background:'var(--color-bar-oneone)',opacity:0.85,display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',zIndex:4}}
                   title={`${person.name}: ${oneOnOneLabel(ooo)}`}
                 >
                   <span style={{fontSize:9,color:'var(--color-bar-text)',fontWeight:600,whiteSpace:'nowrap',overflow:'hidden',paddingLeft:6,paddingRight:6,pointerEvents:'none'}}>{oneOnOneLabel(ooo,{short:true})}</span>
+                  <BarDivider bars={list} bar={ooo} />
                 </div>
               ))}
 
-              {events.filter(ev=>ev.assignedStaff.includes(person.id)).map(evt => (
+              {events.filter(ev=>ev.assignedStaff.includes(person.id)).map((evt,_i,list) => (
                 <div key={evt.id}
                   style={{position:'absolute',height:24,borderRadius:4,top:'50%',transform:'translateY(-50%)',...posStyle(evt.start,evt.end),background:'var(--color-bar-event)',opacity:0.9,display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden'}}
                   title={evt.name}
                 >
                   <span style={{fontSize:10,fontWeight:600,color:'var(--color-bar-text)',whiteSpace:'nowrap',overflow:'hidden',paddingLeft:6,paddingRight:6,pointerEvents:'none'}}>{evt.name}</span>
+                  <BarDivider bars={list} bar={evt} />
                 </div>
               ))}
             </div>
