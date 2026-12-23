@@ -14,7 +14,8 @@
     "make:owner": "node makeOwner.js",
     "migrate:notif-ttl": "node migrateNotificationTtl.js",
     "backup": "node backup.js",
-    "backup:verify": "node verifyBackup.js"
+    "backup:verify": "node verifyBackup.js",
+    "restore": "node restore.js"
   },
   "dependencies": {
     "@slack/bolt": "^4.0.0",
