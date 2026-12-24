@@ -84,6 +84,7 @@ app.use("/api/templates", requireAuth, require("./routes/templates"));
 app.use("/api/notifications", requireAuth, require("./routes/notifications"));
 app.use("/api/requests", requireAuth, require("./routes/requests"));
 app.use("/api/settings", requireAuth, require("./routes/settings"));
+app.use("/api/managers", requireAuth, require("./routes/managers"));
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3001;

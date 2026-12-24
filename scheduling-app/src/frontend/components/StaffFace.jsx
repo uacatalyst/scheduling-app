@@ -31,6 +31,11 @@ export function StaffPhotosProvider({ staff, children }) {
  */
 export function StaffFace({ id, name }) {
   const url = useContext(StaffPhotosContext).get(id);
+  return <AvatarFace url={url} name={name} />;
+}
+
+/** The same, for someone not on the roster (a manager): photo URL given directly. */
+export function AvatarFace({ url, name }) {
   const [broken, setBroken] = useState(null);
   if (url && broken !== url) {
     return (

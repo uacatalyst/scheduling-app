@@ -127,6 +127,15 @@ export const staffApi = {
   unlinkSlack: (id) => request(`/staff/${id}/slack`, { method: "DELETE" }),
 };
 
+// ── Managers' Slack links ─────────────────────────────────────────────────────
+
+export const managersApi = {
+  list: () => request("/managers"),
+  linkSlack: (id, email) =>
+    request(`/managers/${id}/slack`, { method: "PUT", body: JSON.stringify({ email }) }),
+  unlinkSlack: (id) => request(`/managers/${id}/slack`, { method: "DELETE" }),
+};
+
 // ── Events ────────────────────────────────────────────────────────────────────
 
 export const eventsApi = {

@@ -4,6 +4,7 @@ import { studioHours } from '../../data/mockData';
 import { authApi, availabilityApi } from '../utils/api';
 import { RippleButton } from '../components/RippleButton';
 import { ManagersPanel } from '../components/ManagersPanel';
+import { ManagerSlackPanel } from '../components/ManagerSlackPanel';
 import { useAuth } from '../context/AuthContext';
 import { StaffFace } from '../components/StaffFace';
 
@@ -368,6 +369,9 @@ export default function ManageStaffPage() {
           })
         )}
       </div>
+
+      {/* Every manager: which Slack account each manager is linked to. */}
+      <ManagerSlackPanel />
 
       {/* The owner also manages the manager accounts. */}
       {user?.owner && (

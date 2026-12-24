@@ -105,29 +105,11 @@ router.post("/", requireManager, async (req, res) => {
 
 router.put("/:id/slack", requireManager, async (req, res) => {
   try {
-    if (!slackPeople.isEnabled()) {
-      return res.status(503).json({ error: "Slack isn't connected on this server" });
-    }
-    const emails = slackPeople.candidateEmails(req.body?.email);
-    if (!emails.length) {
-      return res.status(400).json({ error: "Enter an email address or a NetID" });
-    }
     const person = await Staff.findById(req.params.id);
     if (!person) return res.status(404).json({ error: "Not found" });
 
-    let member;
-    try {
-      member = await slackPeople.findSlackMember(emails);
-    } catch (err) {
-      console.error(`[slack] looking up a Slack account failed: ${err?.data?.error ?? err?.message}`);
-      return res.status(502).json({ error: "Couldn't reach Slack, try again in a minute" });
-    }
-    if (!member || member.is_bot) {
-      return res.status(404).json({ error: `No Slack account uses ${emails.join(" or ")}` });
-    }
-    if (member.deleted) {
-      return res.status(404).json({ error: "That Slack account has been deactivated" });
-    }
+    const { member, status, error } = await slackPeople.lookupForLink(req.body?.email);
+    if (!member) return res.status(status).json({ error });
 
     const clash = await Staff.findOne({ _id: { $ne: person._id }, slackUserId: member.id }).lean();
     if (clash) {

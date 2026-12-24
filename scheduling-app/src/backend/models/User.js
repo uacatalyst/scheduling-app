@@ -44,6 +44,13 @@ const userSchema = new Schema(
       event: { type: Number, default: undefined },
       oneOnOne: { type: Number, default: undefined },
     },
+    // Managers only: their Slack account, linked on Manage Staff (see
+    // slack/people.js). Who gets the app's Slack messages meant for managers,
+    // and who the bot treats as a manager when someone acts from Slack. Staff
+    // link theirs on their roster row instead.
+    slackUserId: { type: String },
+    slackName: { type: String },
+    avatarUrl: { type: String, default: undefined },
     createdAt: { type: Date, default: Date.now },
   },
   {
