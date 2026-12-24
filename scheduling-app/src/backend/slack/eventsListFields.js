@@ -30,11 +30,11 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 /**
  * The List's schema (list_metadata.schema) → { name: column, date: column, … }
  * for each of COLUMNS it has. A column the List lacks is simply left out, and
- * that cell is skipped.
+ * that cell is skipped. Another List's columns can be passed as `wanted`.
  */
-function resolveColumns(schema) {
+function resolveColumns(schema, wanted = COLUMNS) {
   const found = {};
-  for (const [field, { key, name }] of Object.entries(COLUMNS)) {
+  for (const [field, { key, name }] of Object.entries(wanted)) {
     const column =
       schema.find(c => c.key === key) ??
       schema.find(c => String(c.name).trim().toLowerCase() === name.toLowerCase());

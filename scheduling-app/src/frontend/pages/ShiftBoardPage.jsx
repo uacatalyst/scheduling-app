@@ -263,7 +263,9 @@ export default function ShiftBoardPage() {
   [requests, todayStr]);
 
   const waiting = useMemo(() => requests
-    .filter(r => r.type === 'pickup' && r.status === 'pending' && r.requesterShift
+    // Volunteers from the Slack shift board are decided on their own card in
+    // Notifications, so they're left out here.
+    .filter(r => r.type === 'pickup' && r.status === 'pending' && r.requesterShift && !r.slack
       && (isManager || r.staffId === me || r.targetStaffId === me))
     .sort((a, b) => a.date.localeCompare(b.date)),
   [requests, isManager, me]);

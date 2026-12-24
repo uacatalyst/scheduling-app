@@ -41,6 +41,16 @@ console.log(
     : '[slack] Staff photo refresh off — needs SLACK_BOT_TOKEN',
 );
 
+// ── Shift board in Slack — optional ────────────────────────────────────────────
+// Sends people who volunteer on the board to the managers' notifications for
+// approval (see slack/shiftBoard.js).
+const { startShiftBoardWatch, boardId: shiftBoardId } = require('./slack/shiftBoard');
+console.log(
+  startShiftBoardWatch()
+    ? `[slack] Shift board watch on (List ${shiftBoardId()})`
+    : '[slack] Shift board watch off — needs SLACK_SHIFT_BOARD_ID and SLACK_BOT_TOKEN',
+);
+
 (async () => {
   if (!isConfigured()) {
     const missing = missingVars();

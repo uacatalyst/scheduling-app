@@ -222,9 +222,20 @@ export function RequestsProvider({ children }) {
     }
   }, [requests]);
 
-  const approveRequest = useCallback(async (id) => {
-    const req = requests.find(r => r.id === id);
-    if (!req || req.status !== 'pending') return;
+  // `hours` is only for a volunteer from the Slack shift board: the hours the
+  // manager settled on their card, which the Time someone typed in Slack may
+  // not have spelled out. Everything else about the approval is a pickup's.
+  const approveRequest = useCallback(async (id, { hours } = {}) => {
+    const found = requests.find(r => r.id === id);
+    if (!found || found.status !== 'pending') return;
+    const req = found.slack && hours ? { ...found, requesterShift: hours } : found;
+    if (req.slack) {
+      const unlinked = [req.staffId == null && req.staffName, req.targetStaffId == null && req.targetName].filter(Boolean);
+      if (unlinked.length) {
+        throw new Error(`${unlinked.join(' and ')} ${unlinked.length > 1 ? "aren't" : "isn't"} linked to Slack on Manage Staff yet. Link them there, then approve.`);
+      }
+      if (!req.requesterShift) throw new Error('Set the hours before approving.');
+    }
     if (processingRef.current.has(id)) return;
     processingRef.current.add(id);
 
@@ -244,8 +255,12 @@ export function RequestsProvider({ children }) {
       //    later step fails the request can't be approved a second time —
       //    important because the pickup mutation below is not idempotent (it
       //    adds the hours to whoever picked them up).
-      await requestsApi.update(id, { status: 'approved' });
-      setRequests(prev => prev.map(r => r.id === id ? { ...r, status: 'approved' } : r));
+      await requestsApi.update(id, req.slack
+        ? { status: 'approved', hours: req.requesterShift }
+        : { status: 'approved' });
+      setRequests(prev => prev.map(r => r.id === id
+        ? { ...r, status: 'approved', requesterShift: req.requesterShift }
+        : r));
 
       // 3. Apply + persist the schedule change (awaited so a failure surfaces).
       if (req.type === 'time_off') {
@@ -284,6 +299,14 @@ export function RequestsProvider({ children }) {
 
       // 3. Notify affected staff — best-effort; a failed notification must not
       //    fail the approval that already went through.
+      //
+      //    Someone from the Slack shift board hears by Slack DM instead, sent by
+      //    the server, which may also have closed others on the same posting —
+      //    so fetch those rather than wait for the next poll.
+      if (req.slack) {
+        load();
+        return;
+      }
       if (req.type === 'pickup') {
         addNotification({
           type: 'approval',
@@ -314,7 +337,7 @@ export function RequestsProvider({ children }) {
       // instead of the approval silently looking like it succeeded.
       processingRef.current.delete(id);
     }
-  }, [requests, resolveDay, applyScheduleChange, releaseOrphanedEvents, addNotification]);
+  }, [requests, resolveDay, applyScheduleChange, releaseOrphanedEvents, addNotification, load]);
 
   const denyRequest = useCallback(async (id) => {
     const req = requests.find(r => r.id === id);
@@ -324,6 +347,13 @@ export function RequestsProvider({ children }) {
 
     try {
       const updated = await requestsApi.update(id, { status: 'denied' });
+
+      // Someone from the Slack shift board: the server takes them off the
+      // posting and DMs them. The posting itself stays up in Slack.
+      if (req.slack) {
+        setRequests(prev => prev.map(r => r.id === id ? updated : r));
+        return;
+      }
 
       // A denied pickup goes back on the board (the server reopens it), so the
       // post isn't over — tell both people it's up for grabs again.

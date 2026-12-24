@@ -3,6 +3,7 @@ import { useNotifications } from '../context/NotificationsContext';
 import { useRequests } from '../context/RequestsContext';
 import { useAuth } from '../context/AuthContext';
 import { RippleButton } from '../components/RippleButton';
+import { ShiftBoardVolunteers } from '../components/ShiftBoardVolunteers';
 
 const TYPE_CONFIG = {
   coverage:      { label: 'Coverage',      dot: 'rgb(33, 111, 138)', bg: 'rgba(33, 111, 138, 0.12)',  border: 'rgba(33, 111, 138, 0.3)'  },
@@ -56,7 +57,7 @@ function actionModeFor(request, user) {
   return user?.role === 'manager' ? 'manager' : null;
 }
 
-function NotificationCard({ notif, onDismiss, onApprove, onDeny, onWithdraw, user, request }) {
+function NotificationCard({ notif, onDismiss, onApprove, onDeny, onWithdraw, user, request, volunteers }) {
   const cfg = TYPE_CONFIG[notif.type] ?? FALLBACK_CONFIG;
   const requestStatus = request?.status ?? null;
   const mode = notif.requestId != null ? actionModeFor(request, user) : null;
@@ -140,6 +141,12 @@ function NotificationCard({ notif, onDismiss, onApprove, onDeny, onWithdraw, use
           {notif.message}
         </p>
 
+        {/* A Slack shift board posting: everyone who volunteered on it, each
+            with their own Approve and Deny. */}
+        {volunteers && isManager && (
+          <ShiftBoardVolunteers requests={volunteers} onApprove={onApprove} onDeny={onDeny} />
+        )}
+
         {mode === 'requester' && (
           <div className="flex gap-2 mb-2">
             <button
@@ -196,11 +203,20 @@ export default function NotificationsPage() {
     return requests.find(r => r.id === notif.requestId) ?? null;
   }
 
-  async function handleApprove(id) {
+  // Everyone who volunteered on a Slack shift board posting, for its card.
+  function volunteersFor(notif) {
+    if (!notif.slackItemId) return null;
+    return requests.filter(r => r.slack?.itemId === notif.slackItemId);
+  }
+
+  // `hours` only for a Slack volunteer: what the manager set on their row.
+  async function handleApprove(id, hours) {
     setActionError('');
-    const isPickup = requests.find(r => r.id === id)?.type === 'pickup';
+    const req = requests.find(r => r.id === id);
+    // A Slack posting's card can have more people on it, so it stays.
+    const isPickup = req?.type === 'pickup' && !req.slack;
     try {
-      await approveRequest(id);
+      await approveRequest(id, { hours });
       // An approved shift pickup needs nothing more from the manager, so its
       // card clears itself. Only after the approval went through — if it threw,
       // the card stays so they can see what failed and try again.
@@ -216,8 +232,8 @@ export default function NotificationsPage() {
     setActionError('');
     try {
       await denyRequest(id);
-    } catch {
-      setActionError('Could not update that request. Please refresh and try again.');
+    } catch (err) {
+      setActionError(err?.message || 'Could not update that request. Please refresh and try again.');
     }
   }
 
@@ -280,6 +296,7 @@ export default function NotificationsPage() {
             onWithdraw={handleWithdraw}
             user={user}
             request={requestFor(n)}
+            volunteers={volunteersFor(n)}
           />
         ))}
       </div>

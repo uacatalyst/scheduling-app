@@ -21,6 +21,10 @@ const notificationSchema = new Schema(
     // change touching several days collapses into one notification whose
     // message is rebuilt from these).
     details: { type: [String], default: undefined },
+    // The Slack shift board posting this is about. One notification per
+    // posting gathers everyone who volunteered on it, each with their own
+    // Approve and Deny (see slack/shiftBoard.js).
+    slackItemId: { type: String, default: undefined },
     read: { type: Boolean, default: false },
     // Sorted by on every list fetch, and the basis for expiry.
     //

@@ -9,6 +9,8 @@ const { validateDateString, validateNote } = require("../utils/validate");
 const {
   notifyRequestSubmitted, notifyRequestWithdrawn, notifyPickupClaimed,
 } = require("../utils/notify");
+const { GRID } = require("../slack/shiftTimes");
+const { closeOtherVolunteers, announceApproval, announceDenial } = require("../slack/shiftBoardActions");
 
 // ── Shift board helpers ──────────────────────────────────────────────────────
 
@@ -222,11 +224,78 @@ router.post("/:id/claim", async (req, res) => {
   }
 });
 
+// ── Slack shift board volunteers ─────────────────────────────────────────────
+
+const onQuarterHour = n => Number.isFinite(n) && Number.isInteger(n * 4);
+
+// Hours for a Slack volunteer, as the manager settled them on the card: on
+// 15-minute marks, start before end, inside the hours the schedule shows.
+// Null if they don't pass.
+function readHours(hours) {
+  const start = Number(hours?.start);
+  const end = Number(hours?.end);
+  if (!onQuarterHour(start) || !onQuarterHour(end) || start >= end) return null;
+  if (start < GRID.start || end > GRID.end) return null;
+  return { start, end };
+}
+
+// Approve or deny someone who volunteered on the Slack shift board. Unlike an
+// in-app pickup, a denial doesn't put anything back on a board: the posting is
+// in Slack, and stays up there. What Slack hears about it is in
+// slack/shiftBoardActions.js, sent once the decision is saved.
+async function decideSlackVolunteer(req, res, existing, status) {
+  if (existing.status !== "pending") {
+    return res.status(409).json({ error: `This request was already ${existing.status}`, status: existing.status });
+  }
+
+  const update = { status };
+  if (status === "approved") {
+    const unlinked = [
+      existing.staffId == null && existing.staffName,
+      existing.targetStaffId == null && existing.targetName,
+    ].filter(Boolean);
+    if (unlinked.length) {
+      return res.status(409).json({
+        error: `${unlinked.join(" and ")} ${unlinked.length > 1 ? "aren't" : "isn't"} linked to Slack on Manage Staff yet. Link them there, then approve`,
+      });
+    }
+    const hours = readHours(req.body.hours ?? existing.requesterShift);
+    if (!hours) {
+      return res.status(400).json({ error: "Set the hours first, on 15-minute marks between 7 AM and 8 PM" });
+    }
+    update.requesterShift = hours;
+  }
+
+  const request = await Request.findOneAndUpdate(
+    { _id: existing._id, status: "pending" },
+    update,
+    { returnDocument: "after", runValidators: true },
+  );
+  if (!request) {
+    return res.status(409).json({ error: "Someone else just decided this one. Refresh to see what happened" });
+  }
+
+  // Slack is told in the background: the manager's browser still has the
+  // schedule change to make, and shouldn't wait on Slack for it.
+  const decided = request.toObject();
+  if (status === "approved") {
+    const closed = await closeOtherVolunteers(decided).catch(err => {
+      console.error(`[shift board] couldn't close the other volunteers on ${decided.staffName}'s posting: ${err.message}`);
+      return [];
+    });
+    announceApproval(decided, closed);
+  } else {
+    announceDenial(decided);
+  }
+  return res.json(request);
+}
+
 // PATCH /api/requests/:id
 // Two transitions live here, each with its own authority:
 //
 //   pending → approved | denied     the manager decides (a denied pickup goes
-//                                   back to 'open' rather than ending)
+//                                   back to 'open' rather than ending, except a
+//                                   Slack volunteer's; see decideSlackVolunteer)
 //   pending → withdrawn             the requester takes back a drop request
 //   open    → withdrawn             the poster takes a board post down
 //
@@ -268,6 +337,9 @@ router.patch("/:id", async (req, res) => {
         return res.status(403).json({ error: "Manager access required" });
       }
       filter = { _id: req.params.id, status: "pending" };
+
+      const fromSlack = await Request.findOne({ _id: req.params.id, slack: { $exists: true } }).lean();
+      if (fromSlack) return decideSlackVolunteer(req, res, fromSlack, status);
 
       // A denied pickup goes back on the board for someone else — the denial
       // was about who'd take it, not about the poster giving it up.

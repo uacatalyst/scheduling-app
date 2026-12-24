@@ -17,7 +17,17 @@ const { Schema, model } = require("mongoose");
 //   denied     manager said no to a drop request (a denied pickup goes back to
 //              'open' instead, so the shift returns to the board)
 //   withdrawn  taken back before a decision: a drop request while pending, a
-//              board post while still open
+//              board post while still open, or a Slack volunteer who took their
+//              name off (or whose posting was deleted)
+//   covered    a Slack volunteer passed over because the manager approved
+//              someone else for the whole posting
+//
+// A pickup with `slack` set came from the shift board in Slack (see
+// slack/shiftBoard.js): one request per person who volunteered on a posting,
+// pending from the start. Its poster or volunteer may not be linked on Manage
+// Staff yet, so staffId and targetStaffId can be null until they are; the
+// manager can't approve it until both are filled in. Denying it doesn't reopen
+// it, since the board lives in Slack.
 //
 // Rows from the retired coworker cover/swap flow may still carry type 'cover' or
 // 'swap' and status 'pending_peer' or 'declined'. They're all decided or
@@ -28,10 +38,10 @@ const requestSchema = new Schema(
     type: { type: String, enum: ["time_off", "pickup", "cover", "swap"], required: true },
     status: {
       type: String,
-      enum: ["open", "pending_peer", "pending", "approved", "denied", "declined", "withdrawn"],
+      enum: ["open", "pending_peer", "pending", "approved", "denied", "declined", "withdrawn", "covered"],
       default: "pending",
     },
-    staffId: { type: Number, required: true },
+    staffId: { type: Number, default: null, required: function () { return !this.slack; } },
     staffName: { type: String, required: true },
     targetStaffId: { type: Number, default: null },
     targetName: { type: String, default: null },
@@ -44,6 +54,27 @@ const requestSchema = new Schema(
     // The hours posted to the shift board, as { start, end }. Pickup only.
     requesterShift: { type: Schema.Types.Mixed, default: undefined },
     note: { type: String, default: "" },
+    // Where a shift board volunteer came from in Slack. Absent on everything
+    // made in the app.
+    slack: {
+      type: new Schema(
+        {
+          listId: { type: String, required: true },
+          itemId: { type: String, required: true },
+          posterSlackId: { type: String, default: null },
+          volunteerSlackId: { type: String, required: true },
+          title: { type: String, default: "" },
+          // The Time column as typed, and what the time reader made of it:
+          // postedShift is { start, end } or null, hoursNote why it's unsure.
+          timeText: { type: String, default: "" },
+          postedShift: { type: Schema.Types.Mixed, default: null },
+          hoursSure: { type: Boolean, default: false },
+          hoursNote: { type: String, default: "" },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     createdAt: { type: Date, default: Date.now, index: true }, // sorted by on every list fetch
   },
   {
@@ -57,5 +88,9 @@ const requestSchema = new Schema(
     },
   },
 );
+
+// Finds a posting's volunteers quickly, and keeps a volunteer from being
+// recorded twice for the same posting while still undecided.
+requestSchema.index({ "slack.itemId": 1, "slack.volunteerSlackId": 1 }, { sparse: true });
 
 module.exports = model("Request", requestSchema);
