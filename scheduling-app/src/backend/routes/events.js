@@ -11,7 +11,7 @@ const {
   validateEventDays, validateEventFields, validateAttendees, validateCategory, validateAssignedStaff,
 } = require("../utils/validate");
 const { notifyEventAssigned, notifyEventUnassigned } = require("../utils/notify");
-const { mirrorNewEvent } = require("../slack/eventsList");
+const { mirrorNewEvent, removeDeletedEvent, syncEditedEvent } = require("../slack/eventsList");
 const { validateAlert } = require("../slack/eventAlertMessage");
 const { sendEventAlert } = require("../slack/eventAlert");
 
@@ -216,6 +216,11 @@ router.patch("/:id", requireManager, async (req, res) => {
     await notifyEventUnassigned(event, newlyUnassigned);
 
     res.json(event);
+
+    // Its rows in the Slack Events List follow the edit, after answering. Only
+    // when a listed field changed — dragging staff on and off leaves Slack be.
+    // Never throws.
+    syncEditedEvent(event._id, changes);
   } catch (err) {
     sendWriteError(res, err);
   }
@@ -251,6 +256,10 @@ router.delete("/:id", requireManager, async (req, res) => {
     );
 
     res.json({ ok: true, schedulesCleaned: schedules.modifiedCount });
+
+    // Its rows in the Slack Events List go too, after answering, for the same
+    // reason they're added after answering. Never throws.
+    removeDeletedEvent(event);
   } catch (err) {
     sendWriteError(res, err);
   }

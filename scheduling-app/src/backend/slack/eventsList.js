@@ -9,7 +9,12 @@
 //     Repeating events are skipped too, though only internal ones can repeat.
 //   - Every hour, items the app made whose date has passed are switched from
 //     Upcoming to Completed. Items people add in Slack are never touched.
-//   - Editing or deleting an event in the app does not change Slack yet.
+//   - Editing an event in the app updates its items: name, time, details,
+//     attendees and workers needed. A date added gets a new item, a date removed
+//     loses its item. Status and "Alert Scheduling Channel?" are left as they
+//     are, since people set those in Slack.
+//   - Deleting an event in the app deletes the items it made for it.
+//   - Nothing done in Slack comes back to the app.
 //
 // Off unless SLACK_EVENTS_LIST_ID is set (the ID in the List's link, starting
 // with F) along with SLACK_BOT_TOKEN, and always off with SLACK_ENABLED=false.
@@ -91,11 +96,159 @@ async function mirrorNewEvent(event) {
   try {
     const made = await createListItems(event);
     if (made.length) {
-      await Event.updateOne({ _id: event._id }, { $push: { slackItems: { $each: made } } });
+      const saved = await Event.updateOne({ _id: event._id }, { $push: { slackItems: { $each: made } } });
+      // Deleted while its items were being made: nothing will ever delete them
+      // now, so do it here rather than leave rows for an event that's gone.
+      if (saved.matchedCount === 0) await deleteListItems(event.name, made);
     }
   } catch (err) {
     console.error(`[slack] couldn't add "${event.name}" to the Events List: ${describe(err)}`);
   }
+}
+
+/**
+ * Deletes List items the app made, as { listId, itemId, date }. An item already
+ * gone from Slack counts as done. Each failure is logged and the rest go ahead.
+ */
+async function deleteListItems(name, items) {
+  for (const item of items) {
+    try {
+      await slack().apiCall("slackLists.items.delete", { list_id: item.listId, id: item.itemId });
+    } catch (err) {
+      const code = describe(err);
+      if (code === "record_not_found" || code === "invalid_row_id") continue;
+      console.error(`[slack] couldn't delete "${name}" on ${item.date} from the Events List: ${code}`);
+    }
+  }
+}
+
+/**
+ * Called after an event is deleted, with the deleted document. Removes every
+ * List item made for it — in whichever List each was made, so a switch to a new
+ * List still cleans up the old one. Not awaited by the route. Never throws.
+ */
+async function removeDeletedEvent(event) {
+  const items = event?.slackItems ?? [];
+  if (!items.length) return;
+  if (String(process.env.SLACK_ENABLED).toLowerCase() === "false" || !process.env.SLACK_BOT_TOKEN) {
+    console.error(`[slack] "${event.name}" was deleted, but Slack is off — remove its ${items.length} Events List item(s) by hand`);
+    return;
+  }
+  try {
+    await deleteListItems(event.name, items);
+  } catch (err) {
+    console.error(`[slack] couldn't remove "${event.name}" from the Events List: ${describe(err)}`);
+  }
+}
+
+// ── Edits ─────────────────────────────────────────────────────────────────────
+
+// The event fields that appear in the List. Edits to anything else — who's
+// assigned, mostly, which a drag changes constantly — leave Slack alone.
+const LISTED_FIELDS = ["name", "start", "end", "notes", "attendees", "staffNeeded", "days"];
+
+/** Whether a set of changes to an event touches anything the List shows. */
+const affectsList = changes => LISTED_FIELDS.some(f => changes[f] !== undefined);
+
+// People set these in Slack; an edit in the app mustn't overwrite them.
+const KEPT_IN_SLACK = ["status", "alert"];
+
+const isMissingRow = code => code === "invalid_row_id" || code === "row_not_found" || code === "record_not_found";
+
+// Slack doesn't document clearing a cell. If our way of doing it is refused
+// once, stop sending it rather than log the same refusal on every edit.
+let clearingWorks = true;
+
+/**
+ * Brings an event's List items in line with the event as it now stands.
+ * Re-reads the event, so whatever the latest saved state is wins.
+ */
+async function syncEvent(eventId) {
+  if (!isEnabled()) return;
+  const event = await Event.findById(eventId).lean();
+  if (!event || event.category !== "external" || event.repeating) return;
+  const id = listId();
+  // Only items in the List currently set; an event never copied to it stays out.
+  const items = (event.slackItems ?? []).filter(i => i.listId === id);
+  if (!items.length) return;
+
+  const columns = await columnsFor(id);
+  const today = todayIn(TIME_ZONE);
+  const days = new Set(event.days ?? []);
+  const forget = async gone => {
+    if (!gone.length) return;
+    await Event.updateOne({ _id: event._id }, { $pull: { slackItems: { listId: id, itemId: { $in: gone } } } });
+  };
+
+  // Dates taken off the event.
+  const removed = items.filter(i => !days.has(i.date));
+  if (removed.length) {
+    await deleteListItems(event.name, removed);
+    await forget(removed.map(i => i.itemId));
+  }
+
+  // Dates added to it.
+  const have = new Set(items.map(i => i.date));
+  const added = [...days].filter(d => !have.has(d)).sort();
+  if (added.length) {
+    const made = await createListItems({ ...event, days: added }, id);
+    if (made.length) await Event.updateOne({ _id: event._id }, { $push: { slackItems: { $each: made } } });
+  }
+
+  // Dates it kept: rewrite their cells.
+  const skip = new Set(KEPT_IN_SLACK.map(f => columns[f]?.id).filter(Boolean));
+  const vanished = [];
+  for (const item of items.filter(i => days.has(i.date))) {
+    const cells = itemFields(event, item.date, columns, today)
+      .filter(f => !skip.has(f.column_id))
+      .map(f => ({ row_id: item.itemId, ...f }));
+    try {
+      await slack().apiCall("slackLists.items.update", { list_id: id, cells });
+    } catch (err) {
+      const code = describe(err);
+      // Deleted in Slack: stop tracking it.
+      if (isMissingRow(code)) { vanished.push(item.itemId); continue; }
+      columnsCache.delete(id);
+      console.error(`[slack] couldn't update "${event.name}" on ${item.date} in the Events List: ${code}`);
+      continue;
+    }
+
+    // A details or attendees box emptied in the app: itemFields leaves blank
+    // fields out, so the old text would stay unless it's cleared.
+    const emptied = ["details", "attendees"]
+      .filter(f => columns[f] && !String((f === "details" ? event.notes : event.attendees) ?? "").trim());
+    if (clearingWorks && emptied.length) {
+      try {
+        await slack().apiCall("slackLists.items.update", {
+          list_id: id,
+          cells: emptied.map(f => ({ row_id: item.itemId, column_id: columns[f].id, rich_text: [] })),
+        });
+      } catch (err) {
+        clearingWorks = false;
+        console.error(`[slack] Slack refused clearing a cell (${describe(err)}); emptied details or attendees will keep their old text in Slack`);
+      }
+    }
+  }
+  await forget(vanished);
+}
+
+// One sync at a time per event, so two quick edits can't both add the same
+// new date. A later edit waits for the earlier one, then syncs the latest state.
+const syncing = new Map();
+
+/**
+ * Called after an event is edited, with what changed. Not awaited by the route;
+ * never throws.
+ */
+function syncEditedEvent(eventId, changes) {
+  if (!isEnabled() || !affectsList(changes)) return;
+  const key = String(eventId);
+  const run = (syncing.get(key) ?? Promise.resolve())
+    .then(() => syncEvent(eventId))
+    .catch(err => console.error(`[slack] couldn't update event ${key} in the Events List: ${describe(err)}`))
+    .finally(() => { if (syncing.get(key) === run) syncing.delete(key); });
+  syncing.set(key, run);
+  return run;
 }
 
 /** Sets one item's Status to Completed. Slack only; no database. */
@@ -161,6 +314,9 @@ module.exports = {
   listId,
   createListItems,
   mirrorNewEvent,
+  removeDeletedEvent,
+  syncEditedEvent,
+  affectsList,
   markItemCompleted,
   completePastItems,
   startEventsListJobs,

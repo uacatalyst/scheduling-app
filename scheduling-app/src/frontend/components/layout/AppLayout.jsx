@@ -206,7 +206,7 @@ function AppLayoutInner() {
   // phone, in the slide-out drawer — one copy, so the two can't drift apart.
   const templatesPanelBody = (
     <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, paddingLeft: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
             <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-dim)' }}>
               Templates
             </span>

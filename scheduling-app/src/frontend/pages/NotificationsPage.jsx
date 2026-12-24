@@ -233,13 +233,14 @@ export default function NotificationsPage() {
   return (
     <div>
       {/* Header. On a phone it's one centred line — the title with a small
-          Dismiss all beside it — and the description is left out; desktop keeps
-          the description and the full-size button at the far end. */}
+          Dismiss all beside it — and the description is left out. Desktop
+          centres the title and description, with the full-size button pinned
+          to the far end; the side padding keeps a long description clear of it. */}
       <div
-        className="flex items-center justify-center gap-3 lg:justify-between lg:gap-0 p-5 rounded-md border glass-surface"
+        className="relative flex items-center justify-center gap-3 p-5 rounded-md border glass-surface"
         style={{ borderColor: 'var(--color-border)' }}
       >
-        <div>
+        <div className="lg:text-center lg:px-32">
           <h2 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>
             Notifications
           </h2>
@@ -248,9 +249,11 @@ export default function NotificationsPage() {
           </p>
         </div>
         {notifications.length > 0 && (
-          <RippleButton onClick={dismissAll} className="text-xs px-2.5 py-1 lg:text-sm lg:px-4 lg:py-2 rounded-lg shrink-0">
-            Dismiss all
-          </RippleButton>
+          <div className="shrink-0 lg:absolute lg:right-5 lg:top-1/2 lg:-translate-y-1/2">
+            <RippleButton onClick={dismissAll} className="text-xs px-2.5 py-1 lg:text-sm lg:px-4 lg:py-2 rounded-lg">
+              Dismiss all
+            </RippleButton>
+          </div>
         )}
       </div>
 
