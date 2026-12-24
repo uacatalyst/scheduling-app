@@ -21,7 +21,6 @@ const managerNav = [
   { to: "/templates",      label: "Templates" },
   { to: "/add-event",      label: "Add Event" },
   { to: "/manage-staff",       label: "Manage Staff" },
-  { to: "/shift-board",        label: "Shift Board" },
   { to: "/notifications",      label: "Notifications" },
   { to: "/inventory",          label: "Inventory" },
 ];
@@ -30,7 +29,6 @@ const employeeNav = [
   { to: "/my-schedule",       label: "My Schedule" },
   { to: "/team-schedule",     label: "Everyone's Schedule" },
   { to: "/calendar",          label: "Events by Month" },
-  { to: "/shift-board",       label: "Shift Board" },
   { to: "/request-time-off",  label: "Drop Shift" },
   { to: "/availability",      label: "Availability" },
   { to: "/notifications",     label: "Notifications" },

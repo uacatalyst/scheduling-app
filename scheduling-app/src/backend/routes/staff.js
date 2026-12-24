@@ -180,17 +180,17 @@ router.delete("/:id", requireManager, async (req, res) => {
       { $pull: { assignedStaff: staffId } },
     );
 
-    // Their undecided requests and board posts go with them. A shift they'd
-    // picked up but the manager hadn't approved yet goes back on the board for
-    // someone else, rather than vanishing from the poster's day. Decided
-    // requests are left alone as a record of what happened.
+    // Their undecided requests go with them. A shift they volunteered for on
+    // the Slack shift board, not yet approved, is closed: there's nobody left
+    // to give it to. Decided requests are left alone as a record of what
+    // happened.
     const requests = await Request.deleteMany({
       staffId,
       status: { $in: ["open", "pending"] },
     });
     await Request.updateMany(
       { type: "pickup", status: "pending", targetStaffId: staffId },
-      { status: "open", targetStaffId: null, targetName: null },
+      { status: "withdrawn" },
     );
 
     // Notifications are addressed to a list, so remove them from it rather than

@@ -7,7 +7,7 @@ import { ShiftCalendar } from '../components/ShiftCalendar';
 import { useFillToWindowBottom } from '../hooks/useFillToWindowBottom';
 import { schedulesApi } from '../utils/api';
 import {
-  buildSavedScheduleMap, hasShiftOn, personForDate, shiftsLabel, toDateStr,
+  buildSavedScheduleMap, formatTime, hasShiftOn, personForDate, shiftsLabel, toDateStr,
 } from '../utils/scheduleUtils';
 
 // How far ahead to look for droppable shifts. One request covers the whole
@@ -20,9 +20,66 @@ function formatDisplay(iso) {
   });
 }
 
+const hoursOf = shifts => (shifts ?? [])
+  .map(s => `${formatTime(s.start)}–${formatTime(s.end)}`)
+  .join(', ');
+
+// Drop requests still waiting on a manager, each with a Withdraw button. This
+// is the only place an employee sees them: there's no receipt notification,
+// and the decision comes as a Slack DM.
+function WaitingRequests({ requests, onWithdraw }) {
+  const [busyId, setBusyId] = useState(null);
+  const [error, setError] = useState('');
+
+  async function withdraw(id) {
+    setBusyId(id);
+    setError('');
+    try {
+      await onWithdraw(id);
+    } catch (err) {
+      setError(err?.message || 'Could not withdraw that request. It may have just been decided');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="mt-6 p-5 rounded-md border glass-surface" style={{ borderColor: 'var(--color-border)' }}>
+      <h3 className="text-sm font-semibold mb-3 text-center lg:text-left" style={{ color: 'var(--color-text)' }}>
+        Waiting on a manager
+      </h3>
+      <div className="flex flex-col gap-2">
+        {requests.map(r => (
+          <div
+            key={r.id}
+            className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg border"
+            style={{ borderColor: 'var(--color-border)', background: 'var(--color-bg)' }}
+          >
+            <div className="min-w-0">
+              <p className="text-sm" style={{ color: 'var(--color-text)' }}>{formatDisplay(r.date)}</p>
+              {hoursOf(r.requesterShifts) && (
+                <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>{hoursOf(r.requesterShifts)}</p>
+              )}
+            </div>
+            <button
+              onClick={() => withdraw(r.id)}
+              disabled={busyId === r.id}
+              className="text-xs px-3 py-1.5 rounded cursor-pointer hover:opacity-80 transition-opacity font-medium shrink-0 disabled:opacity-50"
+              style={{ background: 'var(--color-muted)', color: 'var(--color-text-dim)', border: '1px solid var(--color-border)' }}
+            >
+              {busyId === r.id ? 'Withdrawing…' : '↩ Withdraw'}
+            </button>
+          </div>
+        ))}
+      </div>
+      {error && <p className="text-xs mt-2" style={{ color: 'var(--color-red)' }}>{error}</p>}
+    </div>
+  );
+}
+
 export default function RequestTimeOffPage() {
   const { user } = useAuth();
-  const { submitRequest } = useRequests();
+  const { submitRequest, requests, withdrawRequest } = useRequests();
   const { staff } = useScheduleContext();
   const navigate = useNavigate();
   const [shiftDate, setShiftDate] = useState('');
@@ -34,6 +91,11 @@ export default function RequestTimeOffPage() {
   const [saving, setSaving] = useState(false);
 
   const staffId = user?.staffId ?? null;
+
+  const waiting = useMemo(() => (requests ?? [])
+    .filter(r => r.type === 'time_off' && r.status === 'pending' && r.staffId === staffId)
+    .sort((a, b) => a.date.localeCompare(b.date)),
+  [requests, staffId]);
 
   // Drop requests must be ≥ 2 weeks out.
   const cutoff = useMemo(() => {
@@ -144,7 +206,7 @@ export default function RequestTimeOffPage() {
             {formatDisplay(shiftDate)}
           </p>
           <p className="text-xs mt-2" style={{ color: 'var(--color-text-dim)' }}>
-            Your manager will be notified to find coverage
+            Your manager will be notified to find coverage. You'll get a Slack DM once they decide
           </p>
           <button
             onClick={() => navigate('/my-schedule')}
@@ -239,6 +301,8 @@ export default function RequestTimeOffPage() {
           </button>
         </div>
       </form>
+
+      {waiting.length > 0 && <WaitingRequests requests={waiting} onWithdraw={withdrawRequest} />}
     </div>
   );
 }

@@ -4,21 +4,20 @@ const { Schema, model } = require("mongoose");
 // type: 'time_off' | 'pickup'
 //
 //   time_off  Drop Shift: giving a whole day back to the manager to deal with.
-//   pickup    A post on the shift board: someone puts up all or part of one of
-//             their shifts, anyone else can claim it, and the claim goes to the
-//             manager. staffId/staffName are the poster, targetStaffId/targetName
-//             whoever claimed it (null while it's still up for grabs), and
-//             requesterShift the hours posted.
+//   pickup    Someone volunteering to cover all or part of a coworker's shift
+//             posted on the shift board in Slack. staffId/staffName are the
+//             poster, targetStaffId/targetName the volunteer, and
+//             requesterShift the hours to hand over.
 //
 // status:
-//   open       on the shift board, not claimed yet (pickup only)
-//   pending    on the manager's desk: a drop request, or a claimed pickup
+//   open       on the app's old shift board, not claimed yet. Retired: none
+//              are made any more (see utils/retireAppShiftBoard.js)
+//   pending    on the manager's desk: a drop request, or a Slack volunteer
 //   approved   manager approved; the schedule change has been applied
-//   denied     manager said no to a drop request (a denied pickup goes back to
-//              'open' instead, so the shift returns to the board)
+//   denied     manager said no
 //   withdrawn  taken back before a decision: a drop request while pending, a
-//              board post while still open, or a Slack volunteer who took their
-//              name off (or whose posting was deleted)
+//              Slack volunteer who took their name off (or whose posting was
+//              deleted), or a leftover post from the app's old board
 //   covered    a Slack volunteer passed over because the manager approved
 //              someone else for the whole posting
 //
@@ -26,8 +25,8 @@ const { Schema, model } = require("mongoose");
 // slack/shiftBoard.js): one request per person who volunteered on a posting,
 // pending from the start. Its poster or volunteer may not be linked on Manage
 // Staff yet, so staffId and targetStaffId can be null until they are; the
-// manager can't approve it until both are filled in. Denying it doesn't reopen
-// it, since the board lives in Slack.
+// manager can't approve it until both are filled in. Pickups made on the app's
+// old shift board have no `slack`.
 //
 // Rows from the retired coworker cover/swap flow may still carry type 'cover' or
 // 'swap' and status 'pending_peer' or 'declined'. They're all decided or
@@ -51,7 +50,7 @@ const requestSchema = new Schema(
     // [{ start, end }]. Approval compares against it and refuses if the day has
     // since been rescheduled, rather than acting on hours nobody asked about.
     requesterShifts: { type: [Schema.Types.Mixed], default: undefined },
-    // The hours posted to the shift board, as { start, end }. Pickup only.
+    // The hours being handed over, as { start, end }. Pickup only.
     requesterShift: { type: Schema.Types.Mixed, default: undefined },
     note: { type: String, default: "" },
     // Where a shift board volunteer came from in Slack. Absent on everything

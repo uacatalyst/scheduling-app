@@ -41,15 +41,9 @@ function formatRelativeTime(date) {
 // What a card lets you do, if anything: the manager decides anything pending,
 // and whoever raised a request can take it back before then.
 function actionModeFor(request, user) {
-  if (!request) return null;
-
-  // A shift board post: the poster can take it down only while it's still on
-  // the board; once picked up it's the manager's to decide.
-  if (request.type === 'pickup') {
-    if (request.status === 'open') return request.staffId === user?.staffId ? 'requester' : null;
-    if (request.status === 'pending') return user?.role === 'manager' ? 'manager' : null;
-    return null;
-  }
+  // Shift board volunteers are decided on their posting's card (see
+  // ShiftBoardVolunteers), never through a card of their own.
+  if (!request || request.type === 'pickup') return null;
 
   // A drop request: its requester can withdraw it, the manager decides it.
   if (request.status !== 'pending') return null;
@@ -107,14 +101,6 @@ function NotificationCard({ notif, onDismiss, onApprove, onDeny, onWithdraw, use
                 ✕ Denied
               </span>
             )}
-            {requestStatus === 'open' && (
-              <span
-                className="text-xs px-2 py-0.5 rounded-full font-medium"
-                style={{ background: 'var(--color-today-chip)', color: 'var(--color-today)', border: '1px solid var(--color-today)' }}
-              >
-                On the board
-              </span>
-            )}
             {requestStatus === 'withdrawn' && (
               <span
                 className="text-xs px-2 py-0.5 rounded-full font-medium"
@@ -154,7 +140,7 @@ function NotificationCard({ notif, onDismiss, onApprove, onDeny, onWithdraw, use
               className="text-xs px-3 py-1.5 rounded cursor-pointer hover:opacity-80 transition-opacity font-medium"
               style={{ background: 'var(--color-muted)', color: 'var(--color-text-dim)', border: '1px solid var(--color-border)' }}
             >
-              {request?.type === 'pickup' ? '↩ Take down' : '↩ Withdraw request'}
+              ↩ Withdraw request
             </button>
           </div>
         )}
@@ -209,19 +195,29 @@ export default function NotificationsPage() {
     return requests.filter(r => r.slack?.itemId === notif.slackItemId);
   }
 
+  // Whether approving `req` for `hours` leaves anyone else on the same Slack
+  // posting waiting. Mirrors the server: hours that take in the whole posting
+  // close everyone else (hours nobody could read count as the whole posting).
+  function stillWaiting(req, hours) {
+    const posted = req.slack.postedShift;
+    const coversAll = !posted || (hours && hours.start <= posted.start && hours.end >= posted.end);
+    if (coversAll) return false;
+    return requests.some(r => r.id !== req.id && r.slack?.itemId === req.slack.itemId && r.status === 'pending');
+  }
+
   // `hours` only for a Slack volunteer: what the manager set on their row.
   async function handleApprove(id, hours) {
     setActionError('');
     const req = requests.find(r => r.id === id);
-    // A Slack posting's card can have more people on it, so it stays.
-    const isPickup = req?.type === 'pickup' && !req.slack;
     try {
       await approveRequest(id, { hours });
-      // An approved shift pickup needs nothing more from the manager, so its
-      // card clears itself. Only after the approval went through — if it threw,
-      // the card stays so they can see what failed and try again.
-      if (isPickup) {
-        notifications.filter(n => n.requestId === id).forEach(n => dismiss(n.id));
+      // A Slack posting's card clears itself once nobody on it needs a decision
+      // any more. Approving part of a posting leaves the others open (the
+      // server closes them when the hours take in the whole posting). Only after
+      // the approval went through: if it threw, the card stays so the manager
+      // can see what failed and try again.
+      if (req?.slack && !stillWaiting(req, hours)) {
+        notifications.filter(n => n.slackItemId === req.slack.itemId).forEach(n => dismiss(n.id));
       }
     } catch (err) {
       setActionError(err?.message || 'Could not fully apply that approval. It may not have saved — please refresh and try again.');

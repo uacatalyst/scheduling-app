@@ -91,6 +91,7 @@ const PORT = process.env.PORT || 3001;
 
 db.connect()
   .then(() => require("./utils/retireSwapRequests").retireSwapRequests())
+  .then(() => require("./utils/retireAppShiftBoard").retireAppShiftBoard())
   .then(() => {
     app.listen(PORT, () => {
       console.log(`REST API listening on http://localhost:${PORT}`);

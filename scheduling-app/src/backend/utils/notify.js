@@ -1,6 +1,8 @@
 "use strict";
 const Notification = require("../models/Notification");
 const { formatTime, formatDayLabel } = require("./scheduleDiff");
+const { dmStaff } = require("../slack/staffDm");
+const { dropDecision } = require("../slack/staffDmMessages");
 
 // Server-authored notifications for the request pipeline.
 //
@@ -17,13 +19,7 @@ const { formatTime, formatDayLabel } = require("./scheduleDiff");
 // Emitting is deliberately best-effort: a request transition that succeeded must
 // not be reported as failed because a notification insert didn't land.
 
-const TYPE_LABEL = { time_off: "drop shift", pickup: "shift pickup" };
-
-// A day can hold more than one shift, so naming the hours is the difference
-// between "cover my Tuesday" and something the reader can actually act on.
-// Falls back to a bare "shift" for requests written before shifts were named.
-const shiftPhrase = shift =>
-  shift ? `${formatTime(shift.start)}–${formatTime(shift.end)} shift` : "shift";
+const TYPE_LABEL = { time_off: "drop shift" };
 
 async function emit(fields) {
   try {
@@ -36,14 +32,15 @@ async function emit(fields) {
 
 /**
  * A drop-shift request was just made: the manager gets the card with
- * Approve/Deny on it, and the requester a receipt that also carries their
- * Withdraw button. (Shift board posts notify nobody until they're picked up.)
+ * Approve/Deny on it. The requester gets no receipt; the Drop Shift page shows
+ * what's still waiting, with a Withdraw button. (Shift board volunteers come
+ * from Slack; see slack/shiftBoard.js.)
  */
 async function notifyRequestSubmitted(request) {
-  const { staffId, staffName, dayLabel, note } = request;
+  const { staffName, dayLabel, note } = request;
   const quoted = note ? ` "${note}"` : "";
 
-  await emit({
+  return emit({
     requestId: String(request._id),
     type: "coverage",
     title: "Drop Shift Request",
@@ -51,24 +48,32 @@ async function notifyRequestSubmitted(request) {
     from: staffName,
     recipients: "manager",
   });
+}
 
+/**
+ * A manager approved or denied a drop-shift request. The requester hears by
+ * Slack DM; only if Slack can't reach them (not linked, or Slack is down) do
+ * they get it as an in-app notification instead.
+ */
+async function notifyDropDecision(request) {
+  const text = dropDecision(request, request.status);
+  const { sent, reason } = await dmStaff(request.staffId, text);
+  if (sent) return null;
+  console.log(`[slack] couldn't DM ${request.staffName} about their drop request (${reason}); left it in the app instead`);
   return emit({
-    requestId: String(request._id),
-    type: "shift_change",
-    title: "Request Sent",
-    message: `Your drop-shift request for ${dayLabel} was sent to the manager`,
-    from: staffName,
-    recipients: [staffId],
+    type: "approval",
+    title: request.status === "approved" ? "Request Approved" : "Request Denied",
+    message: text,
+    from: "Manager",
+    recipients: [request.staffId],
   });
 }
 
 /**
- * The requester took it back. A drop request was on the manager's desk, so they
- * hear about it; a board post taken down while still open had nobody waiting.
+ * The requester took back a drop request that was on the manager's desk.
  */
-async function notifyRequestWithdrawn(request, previousStatus) {
+async function notifyRequestWithdrawn(request) {
   const { type, staffName, dayLabel } = request;
-  if (previousStatus === "open") return null;
   return emit({
     requestId: String(request._id),
     type: "shift_change",
@@ -151,52 +156,9 @@ async function notifyEventUnassigned(event, staffIds, reason = "removed") {
   })));
 }
 
-/**
- * Someone picked up a shift from the board. The manager gets the card with
- * Approve/Deny on it (it carries the requestId); the poster and the person who
- * picked it up each get a receipt saying it's now waiting on the manager.
- *
- * `overLimit`, when set, is { hours, cap }: the week this would put the picker
- * at, and their weekly limit. Picking up is allowed regardless — the manager is
- * the one who decides — so it's said on their card rather than refused.
- */
-async function notifyPickupClaimed(request, overLimit = null) {
-  const { staffId, staffName, targetStaffId, targetName, dayLabel, requesterShift, note } = request;
-  const hours = shiftPhrase(requesterShift);
-  const quoted = note ? ` ${staffName}'s note: "${note}"` : "";
-  const warning = overLimit
-    ? ` This would put ${targetName} at ${overLimit.hours}h this week, over their ${overLimit.cap}h limit.`
-    : "";
-
-  await emit({
-    requestId: String(request._id),
-    type: "coverage",
-    title: "Shift Pickup",
-    message: `${targetName} wants to pick up ${staffName}'s ${hours} on ${dayLabel}${quoted || warning ? "." : ""}${quoted}${warning}`,
-    from: targetName,
-    recipients: "manager",
-  });
-  await emit({
-    requestId: String(request._id),
-    type: "shift_change",
-    title: "Your Shift Was Picked Up",
-    message: `${targetName} picked up your ${hours} on ${dayLabel}. Waiting on manager approval.`,
-    from: targetName,
-    recipients: [staffId],
-  });
-  return emit({
-    requestId: String(request._id),
-    type: "shift_change",
-    title: "Pickup Sent",
-    message: `You picked up ${staffName}'s ${hours} on ${dayLabel}. You'll hear back once the manager approves it.`,
-    from: targetName,
-    recipients: [targetStaffId],
-  });
-}
-
 module.exports = {
   notifyRequestSubmitted,
-  notifyPickupClaimed,
+  notifyDropDecision,
   notifyRequestWithdrawn,
   notifyEventAssigned,
   notifyEventUnassigned,

@@ -1,6 +1,5 @@
 import { createContext, useContext, useState, useCallback, useRef } from 'react';
 import { useScheduleContext } from './ScheduleContext';
-import { useNotifications } from './NotificationsContext';
 import { useAuth } from './AuthContext';
 import {
   getStaffForDate, getEventsForDate, mergeStaffOverrides, mergeStaffShifts,
@@ -9,14 +8,13 @@ import {
 import { requestsApi, schedulesApi } from '../utils/api';
 import { useLiveRefetch } from '../hooks/useLiveRefetch';
 
-// type: 'time_off' (Drop Shift) | 'pickup' (a shift board post)
-// { id, type, status: 'open'|'pending'|'approved'|'denied'|'withdrawn',
+// type: 'time_off' (Drop Shift) | 'pickup' (someone who volunteered on the
+// shift board in Slack, with `slack` set; see backend slack/shiftBoard.js)
+// { id, type, status: 'pending'|'approved'|'denied'|'withdrawn'|'covered',
 //   staffId, staffName,
 //   targetStaffId, targetName, date /* YYYY-MM-DD */, dayLabel, note, createdAt }
 
 const RequestsContext = createContext(null);
-
-const TYPE_LABEL = { time_off: 'drop shift', pickup: 'shift pickup' };
 
 /** Same hours, ignoring order and the shift ids (which are regenerated freely). */
 function sameHours(a, b) {
@@ -53,9 +51,10 @@ function assertDropStillMatches(req, currentStaff) {
 }
 
 /**
- * Throws if a shift board pickup can no longer happen as posted: the poster no
- * longer has those hours, or the person picking up is now working during them.
- * Either can change in the days between the claim and the manager's decision.
+ * Throws if a shift board pickup can't happen for these hours: the poster isn't
+ * scheduled for them, or the volunteer is already working during them. The
+ * hours come from what someone typed in Slack (or the manager's edit of it), and
+ * either side's schedule can change before the manager decides.
  */
 function assertPickupStillPossible(req, currentStaff) {
   const shiftsOf = id => currentStaff.find(p => p.id === id)?.shifts ?? [];
@@ -63,23 +62,22 @@ function assertPickupStillPossible(req, currentStaff) {
   const posterHas = shiftsOf(req.staffId).some(sh => sh.start <= range.start && sh.end >= range.end);
   if (!posterHas) {
     throw new Error(
-      `${req.staffName} is no longer scheduled ${describeShift(range)} on ${req.dayLabel} `
-      + `(they now have ${describeHours(shiftsOf(req.staffId))}). Deny it and ask them to take the post down.`,
+      `${req.staffName} isn't scheduled ${describeShift(range)} on ${req.dayLabel} `
+      + `(they have ${describeHours(shiftsOf(req.staffId))}). Set the hours to part of their shift, or deny it.`,
     );
   }
   const busy = shiftsOf(req.targetStaffId).some(sh => sh.start < range.end && sh.end > range.start);
   if (busy) {
     throw new Error(
       `${req.targetName} is now scheduled during ${describeShift(range)} on ${req.dayLabel} `
-      + `(they have ${describeHours(shiftsOf(req.targetStaffId))}), so they can't pick it up. `
-      + `Deny it and it goes back on the board.`,
+      + `(they have ${describeHours(shiftsOf(req.targetStaffId))}), so they can't take it. `
+      + `Change the hours or deny it.`,
     );
   }
 }
 
 export function RequestsProvider({ children }) {
   const { staff, events, getDaySchedule, saveDaySchedule, unassignStaffFromEvent } = useScheduleContext();
-  const { addNotification } = useNotifications();
   const { user } = useAuth();
   const [requests, setRequests] = useState([]);
 
@@ -186,31 +184,13 @@ export function RequestsProvider({ children }) {
   // managers acting at once from both running the (non-idempotent) approval.
   const processingRef = useRef(new Set());
 
-  // Pick up a shift from the board. The server does the claim atomically and
-  // tells the manager; the post leaves the board for everyone on their next fetch.
-  const claimShift = useCallback(async (id) => {
-    if (processingRef.current.has(id)) return;
-    processingRef.current.add(id);
-    try {
-      const updated = await requestsApi.claim(id);
-      setRequests(prev => prev.map(r => r.id === id ? updated : r));
-    } finally {
-      processingRef.current.delete(id);
-    }
-  }, []);
-
-  // Taking back your own request, from either waiting state. Nothing has touched
-  // the schedule yet — that only happens on manager approval — so this is always
-  // safe up until a decision is made. The server authorizes it by matching on
-  // staffId, and raises the notification to whoever was waiting on it.
+  // Taking back your own drop request. Nothing has touched the schedule yet —
+  // that only happens on manager approval — so this is always safe up until a
+  // decision is made. The server authorizes it by matching on staffId, and
+  // tells the manager. (A shift board volunteer takes their name off in Slack.)
   const withdrawRequest = useCallback(async (id) => {
     const req = requests.find(r => r.id === id);
-    // A board post can only come down while it's still open; the server enforces
-    // the same rule.
-    const canWithdraw = req?.type === 'pickup'
-      ? req.status === 'open'
-      : req?.status === 'pending';
-    if (!req || !canWithdraw) return;
+    if (!req || req.type === 'pickup' || req.status !== 'pending') return;
     if (processingRef.current.has(id)) return;
     processingRef.current.add(id);
 
@@ -297,48 +277,21 @@ export function RequestsProvider({ children }) {
         releaseOrphanedEvents(req.date, req.staffId, posterKeeps);
       }
 
-      // 3. Notify affected staff — best-effort; a failed notification must not
-      //    fail the approval that already went through.
-      //
-      //    Someone from the Slack shift board hears by Slack DM instead, sent by
-      //    the server, which may also have closed others on the same posting —
-      //    so fetch those rather than wait for the next poll.
-      if (req.slack) {
-        load();
-        return;
-      }
-      if (req.type === 'pickup') {
-        addNotification({
-          type: 'approval',
-          title: 'Pickup Approved',
-          message: `${req.targetName} is now working your ${describeShift(req.requesterShift)} on ${req.dayLabel}`,
-          from: 'Manager',
-          recipients: [req.staffId],
-        }).catch(() => {});
-        addNotification({
-          type: 'shift_change',
-          title: 'Pickup Approved',
-          message: `You're now working ${req.staffName}'s ${describeShift(req.requesterShift)} on ${req.dayLabel}`,
-          from: 'Manager',
-          recipients: [req.targetStaffId],
-        }).catch(() => {});
-        return;
-      }
-      addNotification({
-        type: 'approval',
-        title: 'Request Approved',
-        message: `Your ${TYPE_LABEL[req.type]} request for ${req.dayLabel} has been approved`,
-        from: 'Manager',
-        recipients: [req.staffId],
-      }).catch(() => {});
+      // 4. The people involved hear by Slack DM, sent by the server when the
+      //    decision was recorded. For a shift board volunteer it may also have
+      //    closed others on the same posting, so fetch those rather than wait
+      //    for the next poll.
+      if (req.type === 'pickup') load();
     } finally {
       // Always clear the in-flight guard; a thrown error propagates to the
       // caller (NotificationsPage) so it can surface the failure to the manager
       // instead of the approval silently looking like it succeeded.
       processingRef.current.delete(id);
     }
-  }, [requests, resolveDay, applyScheduleChange, releaseOrphanedEvents, addNotification, load]);
+  }, [requests, resolveDay, applyScheduleChange, releaseOrphanedEvents, load]);
 
+  // The requester hears by Slack DM, sent by the server. A shift board
+  // volunteer is also taken off the posting in Slack, which stays up there.
   const denyRequest = useCallback(async (id) => {
     const req = requests.find(r => r.id === id);
     if (!req || req.status !== 'pending') return;
@@ -347,51 +300,15 @@ export function RequestsProvider({ children }) {
 
     try {
       const updated = await requestsApi.update(id, { status: 'denied' });
-
-      // Someone from the Slack shift board: the server takes them off the
-      // posting and DMs them. The posting itself stays up in Slack.
-      if (req.slack) {
-        setRequests(prev => prev.map(r => r.id === id ? updated : r));
-        return;
-      }
-
-      // A denied pickup goes back on the board (the server reopens it), so the
-      // post isn't over — tell both people it's up for grabs again.
-      if (req.type === 'pickup') {
-        setRequests(prev => prev.map(r => r.id === id ? updated : r));
-        addNotification({
-          type: 'approval',
-          title: 'Pickup Not Approved',
-          message: `The manager didn't approve your pickup of ${req.staffName}'s ${describeShift(req.requesterShift)} on ${req.dayLabel}. It's back on the board.`,
-          from: 'Manager',
-          recipients: [req.targetStaffId],
-        }).catch(() => {});
-        addNotification({
-          type: 'shift_change',
-          title: 'Back on the Board',
-          message: `${req.targetName}'s pickup of your ${describeShift(req.requesterShift)} on ${req.dayLabel} wasn't approved, so it's back on the board`,
-          from: 'Manager',
-          recipients: [req.staffId],
-        }).catch(() => {});
-        return;
-      }
-
-      setRequests(prev => prev.map(r => r.id === id ? { ...r, status: 'denied' } : r));
-      addNotification({
-        type: 'approval',
-        title: 'Request Denied',
-        message: `Your ${TYPE_LABEL[req.type]} request for ${req.dayLabel} was denied`,
-        from: 'Manager',
-        recipients: [req.staffId],
-      }).catch(() => {});
+      setRequests(prev => prev.map(r => r.id === id ? updated : r));
     } finally {
       processingRef.current.delete(id);
     }
-  }, [requests, addNotification]);
+  }, [requests]);
 
   return (
     <RequestsContext.Provider
-      value={{ requests, submitRequest, claimShift, withdrawRequest, approveRequest, denyRequest }}
+      value={{ requests, submitRequest, withdrawRequest, approveRequest, denyRequest }}
     >
       {children}
     </RequestsContext.Provider>
