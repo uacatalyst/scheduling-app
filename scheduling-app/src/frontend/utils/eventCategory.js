@@ -41,5 +41,18 @@ export function onlyShownFields(changes, category) {
   return out;
 }
 
+/** The confirmation shown before an event is deleted. Names what goes with it. */
+export function deleteEventMessage(evt) {
+  const dates = evt.days?.length ?? 0;
+  const where = evt.repeating
+    ? 'every week it repeats'
+    : dates > 1 ? `all ${dates} of its dates` : 'the schedule';
+  const people = evt.assignedStaff?.length ?? 0;
+  const who = people
+    ? ` The ${people === 1 ? 'person' : `${people} people`} on it will be taken off and notified.`
+    : '';
+  return `Delete "${evt.name}"? It's removed from ${where}.${who} This can't be undone.`;
+}
+
 /** What to show for the event's kind in a one-line summary: its type, or "external". */
 export const eventTypeLabel = evt => (evt.category === 'external' ? 'external' : evt.type);

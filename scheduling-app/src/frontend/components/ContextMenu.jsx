@@ -8,13 +8,17 @@ const EDGE = 8;   // px kept between the menu and the window edge
  * The Edit / Delete menu shown when a schedule bar is right-clicked, placed at
  * the pointer.
  *
+ * On an event bar, Delete only takes that one person off the event, so the
+ * caller relabels it (`deleteLabel`) and passes `onDeleteEvent`, which adds a
+ * separate item for deleting the whole event.
+ *
  * Rendered into document.body rather than where it's declared. The schedule
  * grids sit inside glass cards, and a `backdrop-filter` (or `contain`) on an
  * ancestor turns `position: fixed` into "fixed to that card" — so the menu
  * landed offset from the click by however far the card was from the window's
  * corner. From the body, fixed means the viewport again.
  */
-export function ContextMenu({ x, y, onEdit, onDelete, onClose }) {
+export function ContextMenu({ x, y, onEdit, onDelete, onClose, deleteLabel = 'Delete', onDeleteEvent }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -66,8 +70,21 @@ export function ContextMenu({ x, y, onEdit, onDelete, onClose }) {
         onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
         onClick={onDelete}
       >
-        <DeleteIcon size={13} /> Delete
+        <DeleteIcon size={13} /> {deleteLabel}
       </button>
+      {onDeleteEvent && (
+        <>
+          <div style={{ height: 1, background: 'var(--color-border)' }} />
+          <button
+            style={{ ...btn('#f07070'), display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
+            onMouseEnter={e => e.currentTarget.style.background = 'rgba(200,64,64,0.1)'}
+            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+            onClick={onDeleteEvent}
+          >
+            <DeleteIcon size={13} /> Delete event
+          </button>
+        </>
+      )}
     </div>,
     document.body,
   );

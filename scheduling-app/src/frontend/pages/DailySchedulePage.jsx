@@ -16,6 +16,7 @@ import { ArrowLeftIcon } from '../components/ArrowLeftIcon';
 import { ArrowRightIcon } from '../components/ArrowRightIcon';
 import { DeleteIcon } from '../components/DeleteIcon';
 import { ContextMenu } from '../components/ContextMenu';
+import { deleteEventMessage } from '../utils/eventCategory';
 import { BarColorPicker } from '../components/BarColorPicker';
 import { RippleButton } from '../components/RippleButton';
 import { useSettings } from '../context/SettingsContext';
@@ -1620,6 +1621,30 @@ export default function DailySchedulePage() {
     setContextMenu(null);
   }
 
+  // Deletes the whole event, for everyone on every date — unlike Delete on an
+  // event bar, which only takes that one person off it. Asks first.
+  function handleContextMenuDeleteEvent() {
+    const { target } = contextMenu;
+    setContextMenu(null);
+    const evt = todayEvents.find(ev => ev.id === target.eventId);
+    if (!evt) return;
+    const close = () => setPendingWarning(null);
+    setPendingWarning({
+      title: 'Delete Event',
+      message: deleteEventMessage(evt),
+      confirmLabel: 'Delete Event',
+      onCancel: close,
+      onConfirm: async () => {
+        close();
+        try {
+          await schedule.removeEvent(evt.id);
+        } catch (err) {
+          setPendingWarning({ title: "Couldn't Delete Event", message: err.message, confirmLabel: 'OK', onConfirm: close, onCancel: close });
+        }
+      },
+    });
+  }
+
   function handleEditSave(data) {
     const t = editModal;
     setEditModal(null);
@@ -2397,6 +2422,9 @@ export default function DailySchedulePage() {
           onEdit={handleContextMenuEdit}
           onDelete={handleContextMenuDelete}
           onClose={() => setContextMenu(null)}
+          {...(contextMenu.target.type === 'event'
+            ? { deleteLabel: 'Remove from event', onDeleteEvent: handleContextMenuDeleteEvent }
+            : {})}
         />
       )}
       {editModal && (

@@ -15,6 +15,7 @@ import { ArrowLeftIcon } from '../components/ArrowLeftIcon';
 import { ArrowRightIcon } from '../components/ArrowRightIcon';
 import { DeleteIcon } from '../components/DeleteIcon';
 import { ContextMenu } from '../components/ContextMenu';
+import { deleteEventMessage } from '../utils/eventCategory';
 import { BarColorPicker } from '../components/BarColorPicker';
 // Hidden for now — see the header below. Kept so it can come straight back.
 // import { VrToggle } from '../components/VrToggle';
@@ -446,7 +447,7 @@ const StaffRow = React.memo(function StaffRow({
 
 // ── DayEditor ──────────────────────────────────────────────────────────────────
 
-const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaff, dayEvents, getDaySchedule, saveDaySchedule, assignStaffToEvent, unassignStaffFromEvent, updateEvent, templates, onFinalizedChange, onLoadingChange, onReloadDay, onHoursChange, getAvailability, eventsLoaded }, ref) {
+const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaff, dayEvents, getDaySchedule, saveDaySchedule, assignStaffToEvent, unassignStaffFromEvent, updateEvent, removeEvent, templates, onFinalizedChange, onLoadingChange, onReloadDay, onHoursChange, getAvailability, eventsLoaded }, ref) {
   // NOTE: `availability` is also passed in but deliberately not destructured —
   // nothing in here reads it. It exists so the memo comparator below can detect
   // that a fetch landed; React.memo sees every prop whether destructured or not.
@@ -994,6 +995,29 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
     }
   }
   function handleContextMenuEdit() { setEditModal(contextMenu.target); setContextMenu(null); }
+  // Deletes the whole event, for everyone on every date — unlike Delete on an
+  // event bar, which only takes that one person off it. Asks first.
+  function handleContextMenuDeleteEvent() {
+    const { target } = contextMenu;
+    setContextMenu(null);
+    const evt = dayEvents.find(ev => ev.id === target.eventId);
+    if (!evt) return;
+    const close = () => setPendingWarning(null);
+    setPendingWarning({
+      title: 'Delete Event',
+      message: deleteEventMessage(evt),
+      confirmLabel: 'Delete Event',
+      onCancel: close,
+      onConfirm: async () => {
+        close();
+        try {
+          await removeEvent(evt.id);
+        } catch (err) {
+          setPendingWarning({ title: "Couldn't Delete Event", message: err.message, confirmLabel: 'OK', onConfirm: close, onCancel: close });
+        }
+      },
+    });
+  }
   // Right-clicking an unscheduled person opens the shift editor for a new shift.
   function handleNewShiftContextMenu(staffIndex, hour) {
     setEditModal({ type:'shift', staffIndex, isNew:true, ...newShiftAt(hour) });
@@ -1514,7 +1538,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
       {/* end time header + staff rows wrapper */}
 
       {/* Modals */}
-      {contextMenu && <ContextMenu x={contextMenu.x} y={contextMenu.y} onEdit={handleContextMenuEdit} onDelete={handleContextMenuDelete} onClose={()=>setContextMenu(null)}/>}
+      {contextMenu && <ContextMenu x={contextMenu.x} y={contextMenu.y} onEdit={handleContextMenuEdit} onDelete={handleContextMenuDelete} onClose={()=>setContextMenu(null)} {...(contextMenu.target.type==='event' ? { deleteLabel:'Remove from event', onDeleteEvent:handleContextMenuDeleteEvent } : {})}/>}
       {editModal && <EditModal target={editModal} orderedStaff={orderedStaff} dayEvents={dayEvents} onSave={handleEditSave} onClose={()=>setEditModal(null)}/>}
       {pendingWarning && <WarningModal title={pendingWarning.title} message={pendingWarning.message} confirmLabel={pendingWarning.confirmLabel} onConfirm={pendingWarning.onConfirm} onCancel={pendingWarning.onCancel}/>}
       {applyTplOpen && <ApplyTemplateCalendarModal templates={templates} allStaff={allStaff} saveDaySchedule={saveDaySchedule} onClose={()=>setApplyTplOpen(false)} onApplyStaff={(newStaff,ds)=>{if(newStaff) onReloadDay(ds);}}/>}
@@ -1551,6 +1575,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
          prev.assignStaffToEvent === next.assignStaffToEvent &&
          prev.unassignStaffFromEvent === next.unassignStaffFromEvent &&
          prev.updateEvent === next.updateEvent &&
+         prev.removeEvent === next.removeEvent &&
          prev.onFinalizedChange === next.onFinalizedChange &&
          prev.onLoadingChange === next.onLoadingChange &&
          prev.onReloadDay === next.onReloadDay &&
@@ -1566,7 +1591,7 @@ const DayEditor = React.memo(React.forwardRef(function DayEditor({ date, allStaf
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 export default function WeeklyViewPage() {
-  const { events, currentDate, getDaySchedule, staff, saveDaySchedule, assignStaffToEvent, unassignStaffFromEvent, updateEvent, setWeeklyViewLoading, availability, getAvailability, eventsLoaded } = useScheduleContext();
+  const { events, currentDate, getDaySchedule, staff, saveDaySchedule, assignStaffToEvent, unassignStaffFromEvent, updateEvent, removeEvent, setWeeklyViewLoading, availability, getAvailability, eventsLoaded } = useScheduleContext();
   const { templates, addTemplate } = useTemplates();
   const [weekStart,    setWeekStart]    = useState(() => getMondayOf(currentDate));
   const [saveModal,    setSaveModal]    = useState(false);
@@ -1854,6 +1879,7 @@ export default function WeeklyViewPage() {
             assignStaffToEvent={assignStaffToEvent}
             unassignStaffFromEvent={unassignStaffFromEvent}
             updateEvent={updateEvent}
+            removeEvent={removeEvent}
             templates={templates}
             onFinalizedChange={handleFinalizedChange}
             onLoadingChange={handleLoadingChange}
