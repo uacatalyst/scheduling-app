@@ -109,9 +109,14 @@ describe('itemFields', () => {
     expect(cell(fields, 'ColAttendees')).toBeUndefined();
   });
 
-  it('never fills People (staff are not linked to Slack accounts yet)', () => {
-    const fields = itemFields(event, '2026-12-15', cols, '2026-12-01');
-    expect(cell(fields, 'ColPeople')).toBeUndefined();
+  it("fills People with the assigned staff's Slack accounts, once each", () => {
+    const fields = itemFields(event, '2026-12-15', cols, '2026-12-01', ['U1', 'U2', 'U1']);
+    expect(cell(fields, 'ColPeople')).toEqual({ column_id: 'ColPeople', user: ['U1', 'U2'] });
+  });
+
+  it('leaves People blank when nobody assigned is linked to Slack', () => {
+    expect(cell(itemFields(event, '2026-12-15', cols, '2026-12-01'), 'ColPeople')).toBeUndefined();
+    expect(cell(itemFields(event, '2026-12-15', cols, '2026-12-01', []), 'ColPeople')).toBeUndefined();
   });
 
   it('only sends cells as rich text, the one text format Slack accepts', () => {

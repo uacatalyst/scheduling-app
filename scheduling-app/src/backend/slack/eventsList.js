@@ -10,7 +10,8 @@
 //   - Every hour, items the app made whose date has passed are switched from
 //     Upcoming to Completed. Items people add in Slack are never touched.
 //   - Editing an event in the app updates its items: name, time, details,
-//     attendees and workers needed. A date added gets a new item, a date removed
+//     attendees, workers needed, and People (the assigned staff's linked Slack
+//     accounts). A date added gets a new item, a date removed
 //     loses its item. Status and "Alert Scheduling Channel?" are left as they
 //     are, since people set those in Slack.
 //   - Deleting an event in the app deletes the items it made for it.
@@ -25,6 +26,7 @@
 
 const { webApi } = require("@slack/bolt");
 const Event = require("../models/Event");
+const Staff = require("../models/Staff");
 const { resolveColumns, optionId, itemFields, todayIn } = require("./eventsListFields");
 
 // Which day it is decides when an event's date "has passed". Arizona keeps the
@@ -61,6 +63,14 @@ function columnsFor(id) {
   return columnsCache.get(id);
 }
 
+/** The Slack accounts of the staff assigned to `event`, for People. */
+async function slackIdsFor(event) {
+  const ids = event.assignedStaff ?? [];
+  if (!ids.length) return [];
+  const staff = await Staff.find({ _id: { $in: ids }, slackUserId: { $exists: true, $ne: null } }, { slackUserId: 1 }).lean();
+  return staff.map(s => s.slackUserId).filter(Boolean);
+}
+
 /**
  * Adds one List item per date of `event` and returns what was made, as
  * { listId, itemId, date, completed }. Talks to Slack only — saving the result
@@ -71,12 +81,13 @@ async function createListItems(event, id = listId()) {
   const columns = await columnsFor(id);
   if (!columns.name) throw new Error("the List has no Name column");
   const today = todayIn(TIME_ZONE);
+  const people = await slackIdsFor(event);
   const made = [];
   for (const date of event.days ?? []) {
     try {
       const res = await slack().apiCall("slackLists.items.create", {
         list_id: id,
-        initial_fields: itemFields(event, date, columns, today),
+        initial_fields: itemFields(event, date, columns, today, people),
       });
       made.push({ listId: id, itemId: res.item.id, date, completed: date < today });
     } catch (err) {
@@ -143,9 +154,9 @@ async function removeDeletedEvent(event) {
 
 // ── Edits ─────────────────────────────────────────────────────────────────────
 
-// The event fields that appear in the List. Edits to anything else — who's
-// assigned, mostly, which a drag changes constantly — leave Slack alone.
-const LISTED_FIELDS = ["name", "start", "end", "notes", "attendees", "staffNeeded", "days"];
+// The event fields that appear in the List — assigned staff among them, as
+// People. Edits to anything else leave Slack alone.
+const LISTED_FIELDS = ["name", "start", "end", "notes", "attendees", "staffNeeded", "days", "assignedStaff"];
 
 /** Whether a set of changes to an event touches anything the List shows. */
 const affectsList = changes => LISTED_FIELDS.some(f => changes[f] !== undefined);
@@ -174,6 +185,7 @@ async function syncEvent(eventId) {
 
   const columns = await columnsFor(id);
   const today = todayIn(TIME_ZONE);
+  const people = await slackIdsFor(event);
   const days = new Set(event.days ?? []);
   const forget = async gone => {
     if (!gone.length) return;
@@ -199,7 +211,7 @@ async function syncEvent(eventId) {
   const skip = new Set(KEPT_IN_SLACK.map(f => columns[f]?.id).filter(Boolean));
   const vanished = [];
   for (const item of items.filter(i => days.has(i.date))) {
-    const cells = itemFields(event, item.date, columns, today)
+    const cells = itemFields(event, item.date, columns, today, people)
       .filter(f => !skip.has(f.column_id))
       .map(f => ({ row_id: item.itemId, ...f }));
     try {
@@ -213,19 +225,24 @@ async function syncEvent(eventId) {
       continue;
     }
 
-    // A details or attendees box emptied in the app: itemFields leaves blank
-    // fields out, so the old text would stay unless it's cleared.
-    const emptied = ["details", "attendees"]
-      .filter(f => columns[f] && !String((f === "details" ? event.notes : event.attendees) ?? "").trim());
+    // A details or attendees box emptied in the app, or the last linked person
+    // taken off: itemFields leaves blank fields out, so the old value would stay
+    // unless it's cleared.
+    const blank = {
+      details: !String(event.notes ?? "").trim() && { rich_text: [] },
+      attendees: !String(event.attendees ?? "").trim() && { rich_text: [] },
+      people: !people.length && { user: [] },
+    };
+    const emptied = Object.keys(blank).filter(f => columns[f] && blank[f]);
     if (clearingWorks && emptied.length) {
       try {
         await slack().apiCall("slackLists.items.update", {
           list_id: id,
-          cells: emptied.map(f => ({ row_id: item.itemId, column_id: columns[f].id, rich_text: [] })),
+          cells: emptied.map(f => ({ row_id: item.itemId, column_id: columns[f].id, ...blank[f] })),
         });
       } catch (err) {
         clearingWorks = false;
-        console.error(`[slack] Slack refused clearing a cell (${describe(err)}); emptied details or attendees will keep their old text in Slack`);
+        console.error(`[slack] Slack refused clearing a cell (${describe(err)}); emptied details, attendees or People will keep their old value in Slack`);
       }
     }
   }

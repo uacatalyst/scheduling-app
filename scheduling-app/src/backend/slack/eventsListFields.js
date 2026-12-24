@@ -9,9 +9,11 @@
 // share them even though their column IDs differ. The name (what people see in
 // Slack) is the fallback, for a List whose columns were made separately.
 //
-// Not filled in yet: People and Admins/Leads (they take Slack accounts, and
-// staff aren't linked to theirs yet) and Files.
+// People is filled with the Slack accounts of the staff assigned to the event
+// (staff are linked to theirs on Manage Staff). Not filled in yet: Admins/Leads
+// and Files.
 const COLUMNS = {
+  people:    { key: "people",        name: "People" },
   name:      { key: "name",          name: "Name" },
   date:      { key: "date",          name: "Date" },
   time:      { key: "Col085RGGHD34", name: "Time" },
@@ -88,8 +90,12 @@ function richText(text) {
  * Status is Upcoming, or Completed straight away for a date already past.
  * "Alert Scheduling Channel?" is always No for now. Empty Details and
  * Attendees are left blank rather than written as empty text.
+ *
+ * `slackUserIds` are the Slack accounts of the assigned staff, for People. Staff
+ * who aren't linked to Slack have none, so they're simply not listed; with
+ * nobody linked, People is left blank.
  */
-function itemFields(event, date, columns, today) {
+function itemFields(event, date, columns, today, slackUserIds = []) {
   const fields = [];
   const add = (field, value) => {
     if (columns[field]) fields.push({ column_id: columns[field].id, ...value });
@@ -97,6 +103,7 @@ function itemFields(event, date, columns, today) {
 
   add("name", { rich_text: richText(event.name) });
   add("date", { date: [date] });
+  if (slackUserIds.length) add("people", { user: [...new Set(slackUserIds)] });
   add("time", { rich_text: richText(formatTimeRange(event.start, event.end)) });
   if (event.notes?.trim()) add("details", { rich_text: richText(event.notes.trim()) });
 

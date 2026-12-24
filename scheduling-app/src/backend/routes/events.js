@@ -217,8 +217,8 @@ router.patch("/:id", requireManager, async (req, res) => {
 
     res.json(event);
 
-    // Its rows in the Slack Events List follow the edit, after answering. Only
-    // when a listed field changed — dragging staff on and off leaves Slack be.
+    // Its rows in the Slack Events List follow the edit, after answering — only
+    // when something the List shows changed, assigned staff included (People).
     // Never throws.
     syncEditedEvent(event._id, changes);
   } catch (err) {
