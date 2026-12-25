@@ -27,6 +27,7 @@
 const { webApi } = require("@slack/bolt");
 const Event = require("../models/Event");
 const Staff = require("../models/Staff");
+const User = require("../models/User");
 const { resolveColumns, optionId, itemFields, todayIn } = require("./eventsListFields");
 
 // Which day it is decides when an event's date "has passed". Arizona keeps the
@@ -71,6 +72,17 @@ async function slackIdsFor(event) {
   return staff.map(s => s.slackUserId).filter(Boolean);
 }
 
+/** The creating manager's Slack account, for Admins/Leads — or none. */
+async function leadsFor(event) {
+  if (!event.createdBy) return [];
+  try {
+    const manager = await User.findById(event.createdBy, { slackUserId: 1 }).lean();
+    return manager?.slackUserId ? [manager.slackUserId] : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Adds one List item per date of `event` and returns what was made, as
  * { listId, itemId, date, completed }. Talks to Slack only — saving the result
@@ -82,12 +94,13 @@ async function createListItems(event, id = listId()) {
   if (!columns.name) throw new Error("the List has no Name column");
   const today = todayIn(TIME_ZONE);
   const people = await slackIdsFor(event);
+  const leads = await leadsFor(event);
   const made = [];
   for (const date of event.days ?? []) {
     try {
       const res = await slack().apiCall("slackLists.items.create", {
         list_id: id,
-        initial_fields: itemFields(event, date, columns, today, people),
+        initial_fields: itemFields(event, date, columns, today, { people, leads }),
       });
       made.push({ listId: id, itemId: res.item.id, date, completed: date < today });
     } catch (err) {
@@ -177,15 +190,26 @@ let clearingWorks = true;
 async function syncEvent(eventId) {
   if (!isEnabled()) return;
   const event = await Event.findById(eventId).lean();
-  if (!event || event.category !== "external" || event.repeating) return;
+  if (!event) return;
   const id = listId();
-  // Only items in the List currently set; an event never copied to it stays out.
+  // Whatever has items in the List currently set is kept in step with it —
+  // including events older than the External/Internal choice, which have no
+  // category but were copied in under the rules of the time. An event never
+  // copied to this List stays out.
   const items = (event.slackItems ?? []).filter(i => i.listId === id);
-  if (!items.length) return;
+  if (!items.length) {
+    // Expected for internal events. For an external one it means the app has
+    // no record of its rows, so say so rather than skip without a trace.
+    if (event.category === "external" && !event.repeating) {
+      console.log(`[slack] "${event.name}" was edited, but the app has no Events List rows on record for it (made before the sync, or while Slack was off), so Slack wasn't updated`);
+    }
+    return;
+  }
 
   const columns = await columnsFor(id);
   const today = todayIn(TIME_ZONE);
   const people = await slackIdsFor(event);
+  const leads = await leadsFor(event);
   const days = new Set(event.days ?? []);
   const forget = async gone => {
     if (!gone.length) return;
@@ -211,7 +235,7 @@ async function syncEvent(eventId) {
   const skip = new Set(KEPT_IN_SLACK.map(f => columns[f]?.id).filter(Boolean));
   const vanished = [];
   for (const item of items.filter(i => days.has(i.date))) {
-    const cells = itemFields(event, item.date, columns, today, people)
+    const cells = itemFields(event, item.date, columns, today, { people, leads })
       .filter(f => !skip.has(f.column_id))
       .map(f => ({ row_id: item.itemId, ...f }));
     try {

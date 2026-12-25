@@ -243,44 +243,58 @@ export function RequestsProvider({ children }) {
         : r));
 
       // 3. Apply + persist the schedule change (awaited so a failure surfaces).
-      if (req.type === 'time_off') {
-        await applyScheduleChange(req.date, list =>
-          list.map(s => s.id === req.staffId ? { ...s, shifts: [], deskShifts: [], vrShifts: [], oneOnOnes: [] } : s)
+      //    Nobody has been told anything yet: that waits for step 4.
+      try {
+        if (req.type === 'time_off') {
+          await applyScheduleChange(req.date, list =>
+            list.map(s => s.id === req.staffId ? { ...s, shifts: [], deskShifts: [], vrShifts: [], oneOnOnes: [] } : s)
+          );
+          // No shifts left, so nothing that day can still be covered.
+          releaseOrphanedEvents(req.date, req.staffId, []);
+        } else if (req.type === 'pickup') {
+          // The posted hours move from the poster to whoever picked them up. The
+          // poster keeps the rest of the shift — a split if the hours were in the
+          // middle — and loses any desk/VR/1-1 time that sat on what they gave.
+          // The person picking up gets the hours as a plain shift: taking a shift
+          // isn't agreeing to the poster's desk or VR post.
+          const range = req.requesterShift;
+          let posterKeeps = [];
+          await applyScheduleChange(req.date, list => list.map(s => {
+            if (s.id === req.staffId) {
+              posterKeeps = subtractRange(s.shifts ?? [], range);
+              return sweepDutiesAfterResize(
+                { ...s, shifts: posterKeeps, scheduled: posterKeeps.length > 0 },
+                range,
+              );
+            }
+            if (s.id === req.targetStaffId) {
+              return {
+                ...s, scheduled: true,
+                shifts: [...(s.shifts ?? []), { id: `s${Date.now()}-p`, start: range.start, end: range.end }],
+              };
+            }
+            return s;
+          }));
+          // Their events in the hours they gave away have nobody on them now.
+          releaseOrphanedEvents(req.date, req.staffId, posterKeeps);
+        }
+      } catch (err) {
+        throw new Error(
+          `Approved, but the schedule for ${req.dayLabel || req.date} couldn't be updated (${err?.message || 'unknown error'}). `
+          + `Nobody has been told yet. Make the change on the schedule by hand, then let them know.`,
+          { cause: err },
         );
-        // No shifts left, so nothing that day can still be covered.
-        releaseOrphanedEvents(req.date, req.staffId, []);
-      } else if (req.type === 'pickup') {
-        // The posted hours move from the poster to whoever picked them up. The
-        // poster keeps the rest of the shift — a split if the hours were in the
-        // middle — and loses any desk/VR/1-1 time that sat on what they gave.
-        // The person picking up gets the hours as a plain shift: taking a shift
-        // isn't agreeing to the poster's desk or VR post.
-        const range = req.requesterShift;
-        let posterKeeps = [];
-        await applyScheduleChange(req.date, list => list.map(s => {
-          if (s.id === req.staffId) {
-            posterKeeps = subtractRange(s.shifts ?? [], range);
-            return sweepDutiesAfterResize(
-              { ...s, shifts: posterKeeps, scheduled: posterKeeps.length > 0 },
-              range,
-            );
-          }
-          if (s.id === req.targetStaffId) {
-            return {
-              ...s, scheduled: true,
-              shifts: [...(s.shifts ?? []), { id: `s${Date.now()}-p`, start: range.start, end: range.end }],
-            };
-          }
-          return s;
-        }));
-        // Their events in the hours they gave away have nobody on them now.
-        releaseOrphanedEvents(req.date, req.staffId, posterKeeps);
       }
 
-      // 4. The people involved hear by Slack DM, sent by the server when the
-      //    decision was recorded. For a shift board volunteer it may also have
-      //    closed others on the same posting, so fetch those rather than wait
-      //    for the next poll.
+      // 4. Now that the schedule has changed, the server tells the people
+      //    involved by Slack DM (and marks a Slack posting Coverage Found).
+      //    For a shift board volunteer it may also close others on the same
+      //    posting, so fetch those rather than wait for the next poll. If this
+      //    call doesn't get through, the server notices the approval never
+      //    finished and asks the managers to check.
+      await requestsApi.announce(id).catch(err => {
+        console.warn('Approved, but telling everyone failed:', err.message);
+      });
       if (req.type === 'pickup') load();
     } finally {
       // Always clear the in-flight guard; a thrown error propagates to the

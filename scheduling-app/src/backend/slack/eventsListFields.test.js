@@ -8,6 +8,7 @@ import {
 const SCHEMA = [
   { id: 'ColName', key: 'name', name: 'Name', type: 'text' },
   { id: 'ColPeople', key: 'people', name: 'People', type: 'user' },
+  { id: 'ColLeads', key: 'Col09B9EH8S1E', name: 'Admins/Leads', type: 'user' },
   { id: 'ColDate', key: 'date', name: 'Date', type: 'date' },
   { id: 'ColTime', key: 'Col085RGGHD34', name: 'Time', type: 'text' },
   { id: 'ColDetails', key: 'Col085U3750VA', name: 'Details', type: 'text' },
@@ -110,13 +111,22 @@ describe('itemFields', () => {
   });
 
   it("fills People with the assigned staff's Slack accounts, once each", () => {
-    const fields = itemFields(event, '2026-12-15', cols, '2026-12-01', ['U1', 'U2', 'U1']);
+    const fields = itemFields(event, '2026-12-15', cols, '2026-12-01', { people: ['U1', 'U2', 'U1'] });
     expect(cell(fields, 'ColPeople')).toEqual({ column_id: 'ColPeople', user: ['U1', 'U2'] });
   });
 
   it('leaves People blank when nobody assigned is linked to Slack', () => {
     expect(cell(itemFields(event, '2026-12-15', cols, '2026-12-01'), 'ColPeople')).toBeUndefined();
-    expect(cell(itemFields(event, '2026-12-15', cols, '2026-12-01', []), 'ColPeople')).toBeUndefined();
+    expect(cell(itemFields(event, '2026-12-15', cols, '2026-12-01', { people: [] }), 'ColPeople')).toBeUndefined();
+  });
+
+  it('fills Admins/Leads with the creating manager', () => {
+    const fields = itemFields(event, '2026-12-15', cols, '2026-12-01', { leads: ['UBOSS'] });
+    expect(cell(fields, 'ColLeads')).toEqual({ column_id: 'ColLeads', user: ['UBOSS'] });
+  });
+
+  it("leaves Admins/Leads out when there's no linked creator, so Slack's value stays", () => {
+    expect(cell(itemFields(event, '2026-12-15', cols, '2026-12-01', { people: ['U1'] }), 'ColLeads')).toBeUndefined();
   });
 
   it('only sends cells as rich text, the one text format Slack accepts', () => {

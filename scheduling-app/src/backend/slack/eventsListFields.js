@@ -10,10 +10,12 @@
 // Slack) is the fallback, for a List whose columns were made separately.
 //
 // People is filled with the Slack accounts of the staff assigned to the event
-// (staff are linked to theirs on Manage Staff). Not filled in yet: Admins/Leads
-// and Files.
+// (staff are linked to theirs on Manage Staff), and Admins/Leads with the
+// manager who created it (managers link theirs on Manage Staff too). Not filled
+// in yet: Files.
 const COLUMNS = {
   people:    { key: "people",        name: "People" },
+  leads:     { key: "Col09B9EH8S1E", name: "Admins/Leads" },
   name:      { key: "name",          name: "Name" },
   date:      { key: "date",          name: "Date" },
   time:      { key: "Col085RGGHD34", name: "Time" },
@@ -91,11 +93,13 @@ function richText(text) {
  * "Alert Scheduling Channel?" is always No for now. Empty Details and
  * Attendees are left blank rather than written as empty text.
  *
- * `slackUserIds` are the Slack accounts of the assigned staff, for People. Staff
- * who aren't linked to Slack have none, so they're simply not listed; with
- * nobody linked, People is left blank.
+ * `people` are the Slack accounts of the assigned staff, for People. Staff who
+ * aren't linked to Slack have none, so they're simply not listed; with nobody
+ * linked, People is left blank. `leads` is the creating manager's Slack account,
+ * for Admins/Leads; left out when there isn't one, so whatever someone put
+ * there in Slack stays.
  */
-function itemFields(event, date, columns, today, slackUserIds = []) {
+function itemFields(event, date, columns, today, { people = [], leads = [] } = {}) {
   const fields = [];
   const add = (field, value) => {
     if (columns[field]) fields.push({ column_id: columns[field].id, ...value });
@@ -103,7 +107,8 @@ function itemFields(event, date, columns, today, slackUserIds = []) {
 
   add("name", { rich_text: richText(event.name) });
   add("date", { date: [date] });
-  if (slackUserIds.length) add("people", { user: [...new Set(slackUserIds)] });
+  if (people.length) add("people", { user: [...new Set(people)] });
+  if (leads.length) add("leads", { user: [...new Set(leads)] });
   add("time", { rich_text: richText(formatTimeRange(event.start, event.end)) });
   if (event.notes?.trim()) add("details", { rich_text: richText(event.notes.trim()) });
 

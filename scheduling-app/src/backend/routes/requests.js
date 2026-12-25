@@ -98,6 +98,8 @@ async function decideSlackVolunteer(req, res, existing, status) {
 
   const update = { status };
   if (status === "approved") {
+    update.announcePending = true;
+    update.approvedAt = new Date();
     const unlinked = [
       existing.staffId == null && existing.staffName,
       existing.targetStaffId == null && existing.targetName,
@@ -123,19 +125,22 @@ async function decideSlackVolunteer(req, res, existing, status) {
     return res.status(409).json({ error: "Someone else just decided this one. Refresh to see what happened" });
   }
 
-  // Slack is told in the background: the manager's browser still has the
-  // schedule change to make, and shouldn't wait on Slack for it.
-  const decided = request.toObject();
-  if (status === "approved") {
-    const closed = await closeOtherVolunteers(decided).catch(err => {
-      console.error(`[shift board] couldn't close the other volunteers on ${decided.staffName}'s posting: ${err.message}`);
-      return [];
-    });
-    announceApproval(decided, closed);
-  } else {
-    announceDenial(decided);
-  }
+  // A denial is told straight away: nothing about the schedule changes. An
+  // approval waits for POST /:id/announce, which the manager's browser sends
+  // once the schedule change is saved.
+  if (status === "denied") announceDenial(request.toObject());
   return res.json(request);
+}
+
+/** Tells everyone about an approval that has just been announced. Never throws. */
+async function tellEveryone(request, closed) {
+  if (request.slack) {
+    await announceApproval(request, closed);
+  } else if (request.type === "time_off") {
+    await notifyDropDecision(request).catch(err => {
+      console.error(`[requests] couldn't tell ${request.staffName} about their drop request: ${err.message}`);
+    });
+  }
 }
 
 // PATCH /api/requests/:id
@@ -186,9 +191,14 @@ router.patch("/:id", async (req, res) => {
       if (fromSlack) return decideSlackVolunteer(req, res, fromSlack, status);
     }
 
+    // A drop approval is announced later, once the schedule change is saved
+    // (see POST /:id/announce); a denial is announced below.
+    const approvingDrop = status === "approved";
     const request = await Request.findOneAndUpdate(
       filter,
-      { status },
+      approvingDrop && isManagerDecision
+        ? { status, announcePending: true, approvedAt: new Date() }
+        : { status },
       { new: true, runValidators: true },
     );
 
@@ -216,15 +226,46 @@ router.patch("/:id", async (req, res) => {
     // The manager was holding it for approval, so they need to know it's off.
     if (isWithdrawal) await notifyRequestWithdrawn(request);
 
-    // A decided drop request: the requester hears by Slack DM. In the
-    // background, so the manager's browser can get on with the schedule change.
-    if (isManagerDecision && request.type === "time_off") {
+    // A denied drop request: the requester hears by Slack DM, in the
+    // background. An approved one waits for POST /:id/announce.
+    if (status === "denied" && request.type === "time_off") {
       notifyDropDecision(request.toObject()).catch(err => {
         console.error(`[requests] couldn't tell ${request.staffName} about their drop request: ${err.message}`);
       });
     }
 
     res.json(request);
+  } catch (err) {
+    sendWriteError(res, err);
+  }
+});
+
+// POST /api/requests/:id/announce
+//
+// Sent by the manager's browser once an approval's schedule change is saved:
+// only then do the DMs go out, and a Slack volunteer's posting become Coverage
+// Found. Claimed atomically, so it announces once however often it's sent.
+router.post("/:id/announce", async (req, res) => {
+  try {
+    if (req.user?.role !== "manager") {
+      return res.status(403).json({ error: "Manager access required" });
+    }
+    const request = await Request.findOneAndUpdate(
+      { _id: req.params.id, status: "approved", announcePending: true },
+      { $unset: { announcePending: 1 } },
+      { returnDocument: "after" },
+    ).lean();
+    if (!request) return res.json({ announced: false });
+    // Others waiting on the same posting are closed before answering, so the
+    // manager's list is current; the DMs and Slack follow in the background.
+    const closed = request.slack
+      ? await closeOtherVolunteers(request).catch(err => {
+        console.error(`[shift board] couldn't close the other volunteers on ${request.staffName}'s posting: ${err.message}`);
+        return [];
+      })
+      : [];
+    res.json({ announced: true });
+    tellEveryone(request, closed);
   } catch (err) {
     sendWriteError(res, err);
   }

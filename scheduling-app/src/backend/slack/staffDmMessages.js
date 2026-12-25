@@ -23,4 +23,19 @@ function dropDecision(request, status) {
     : `A manager didn't approve dropping your ${what} on ${day}, so you're still scheduled for it.`;
 }
 
-module.exports = { shiftWords, dropDecision };
+/** "Thu, Jul 23", "Thu, Jul 23 and 2 more dates", plus a note if it repeats. */
+function eventDates(event) {
+  const days = [...(event.days ?? [])].sort();
+  if (!days.length) return "an unscheduled date";
+  const more = days.length > 1 ? ` and ${days.length - 1} more date${days.length > 2 ? "s" : ""}` : "";
+  return `${formatDayLabel(days[0])}${more}${event.repeating ? ", repeating weekly" : ""}`;
+}
+
+/** An event someone was working was deleted. */
+function eventCancelled(event, managerName) {
+  const who = String(managerName ?? "").trim() || "A manager";
+  const time = formatTimeRange(Number(event.start), Number(event.end));
+  return `${who} cancelled ${event.name} on ${eventDates(event)}, ${time}. You're no longer scheduled for it.`;
+}
+
+module.exports = { shiftWords, dropDecision, eventDates, eventCancelled };

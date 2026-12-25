@@ -53,6 +53,13 @@ const requestSchema = new Schema(
     // The hours being handed over, as { start, end }. Pickup only.
     requesterShift: { type: Schema.Types.Mixed, default: undefined },
     note: { type: String, default: "" },
+    // An approval whose news hasn't gone out yet. A drop or a Slack volunteer's
+    // approval is announced (DMs, Coverage Found) only once the manager's
+    // browser has saved the schedule change — so nobody is told about a change
+    // that didn't happen. Set on approval, cleared when announced; `approvedAt`
+    // lets utils/approvalWatch.js spot an approval that never finished.
+    announcePending: { type: Boolean, default: undefined },
+    approvedAt: { type: Date, default: undefined },
     // Where a shift board volunteer came from in Slack. Absent on everything
     // made in the app.
     slack: {

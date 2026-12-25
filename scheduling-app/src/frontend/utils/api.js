@@ -205,4 +205,7 @@ export const requestsApi = {
     request("/requests", { method: "POST", body: JSON.stringify(body) }),
   update: (id, body) =>
     request(`/requests/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  // After an approval's schedule change is saved: the server sends the DMs (and
+  // marks a Slack posting Coverage Found). Safe to send twice.
+  announce: (id) => request(`/requests/${id}/announce`, { method: "POST" }),
 };

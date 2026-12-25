@@ -96,6 +96,8 @@ db.connect()
     app.listen(PORT, () => {
       console.log(`REST API listening on http://localhost:${PORT}`);
     });
+    // Approvals whose schedule change never finished (see the file).
+    require("./utils/approvalWatch").startApprovalWatch();
   })
   .catch((err) => {
     console.error("Failed to connect to MongoDB:", err.message);

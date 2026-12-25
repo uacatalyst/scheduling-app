@@ -2,7 +2,7 @@
 const Notification = require("../models/Notification");
 const { formatTime, formatDayLabel } = require("./scheduleDiff");
 const { dmStaff } = require("../slack/staffDm");
-const { dropDecision } = require("../slack/staffDmMessages");
+const { dropDecision, eventCancelled } = require("../slack/staffDmMessages");
 
 // Server-authored notifications for the request pipeline.
 //
@@ -137,9 +137,32 @@ async function notifyEventAssigned(event, staffIds) {
  * `reason` distinguishes being taken off from the whole event being called off,
  * which read identically from the schedule but are not the same news.
  */
-async function notifyEventUnassigned(event, staffIds, reason = "removed") {
+async function notifyEventUnassigned(event, staffIds, reason = "removed", managerName = null) {
   const ids = (staffIds ?? []).filter(id => Number.isInteger(id));
   if (ids.length === 0) return null;
+
+  // A cancelled event goes to Slack first, like a drop decision: a DM to each
+  // person linked there, and the in-app notice below only for anyone Slack
+  // can't reach.
+  if (reason === "cancelled") {
+    const text = eventCancelled(event, managerName);
+    const unreached = [];
+    await Promise.all(ids.map(async id => {
+      const { sent, reason: why } = await dmStaff(id, text);
+      if (!sent) {
+        console.log(`[slack] couldn't DM staff ${id} that "${event.name}" was cancelled (${why}); left it in the app instead`);
+        unreached.push(id);
+      }
+    }));
+    if (!unreached.length) return null;
+    return Promise.all(unreached.map(id => emit({
+      type: "event_unassigned",
+      title: "Event Cancelled",
+      message: `"${event.name}" on ${describeWhen(event)} was cancelled — you're no longer assigned to it`,
+      from: managerName || "Manager",
+      recipients: [id],
+    })));
+  }
 
   const when = describeWhen(event);
   const cancelled = reason === "cancelled";

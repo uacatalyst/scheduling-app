@@ -14,6 +14,11 @@ const eventSchema = new Schema(
     notes: { type: String, default: "" },
     // "Number/Type of Attendees", e.g. "20 high schoolers". Free text.
     attendees: { type: String, default: "" },
+    // The manager account (User id) that created the event, stamped by the
+    // server from the signed-in account — never taken from the request. Fills
+    // "Admins/Leads" in the Slack Events List. Unset on events made before it
+    // was recorded.
+    createdBy: { type: String, default: undefined },
     // Picked from the Add Event popup. External events go to the Slack Events
     // List; internal ones don't. Unset on events made before the popup existed.
     category: { type: String, enum: ["external", "internal"] },

@@ -71,7 +71,7 @@ router.post("/", requireManager, async (req, res) => {
     const alertError = validateAlert(alert, { category });
     if (alertError) return res.status(400).json({ error: alertError });
 
-    const event = await createWithNextId(Event, { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, category, days, repeating, repeatFrom, repeatUntil });
+    const event = await createWithNextId(Event, { name, type, start, end, staffNeeded, assignedStaff, notes, attendees, category, days, repeating, repeatFrom, repeatUntil, createdBy: req.user.id });
 
     // Anyone picked while creating it is being assigned right now, same as if
     // they'd been dragged onto the event afterwards.
@@ -247,7 +247,7 @@ router.delete("/:id", requireManager, async (req, res) => {
     // Deleting an event takes everybody off it at once, which is the one form of
     // unassignment nothing else would announce — the event is gone, so there's no
     // later edit to diff against.
-    await notifyEventUnassigned(event, event.assignedStaff, "cancelled");
+    await notifyEventUnassigned(event, event.assignedStaff, "cancelled", req.user.name);
 
     // Snapshot entries are serialised events, so they carry `id`, not `_id`.
     const schedules = await Schedule.updateMany(
